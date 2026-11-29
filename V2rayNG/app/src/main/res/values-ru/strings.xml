@@ -473,6 +473,7 @@
     <string name="dialog_custom_hwid_title">Свой HWID</string>
     <string name="dialog_custom_hwid_hint">Вставьте HWID из панели провайдера</string>
     <string name="toast_custom_hwid_required">Сначала введите HWID</string>
+    <string name="toast_npvs_encrypted">Зашифрованный .npvs/.npvt требует пароль. Вставьте ссылки vless/vmess или открытый NPVO1.</string>
     <string name="sumrax_connection_mode_smart">Smart</string>
     <string name="sumrax_connection_mode_manual">Manual</string>
     <string name="sumrax_smart_scanning">Сканирование серверов…</string>

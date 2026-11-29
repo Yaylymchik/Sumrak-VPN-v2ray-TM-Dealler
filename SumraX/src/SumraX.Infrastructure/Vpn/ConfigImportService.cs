@@ -147,7 +147,9 @@ public sealed class ConfigImportService : IConfigImportService
         var skipped = 0;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var profile in V2rayNSubscriptionParser.Parse(text))
+        var parsedText = NpvsImportHelper.UnwrapToShareLinks(text) ?? text;
+
+        foreach (var profile in V2rayNSubscriptionParser.Parse(parsedText))
         {
             if (string.IsNullOrWhiteSpace(profile.Address))
             {
