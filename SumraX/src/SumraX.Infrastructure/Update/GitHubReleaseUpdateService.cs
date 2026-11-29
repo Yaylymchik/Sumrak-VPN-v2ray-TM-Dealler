@@ -17,7 +17,7 @@ public sealed class GitHubReleaseUpdateService
         _http = http ?? new HttpClient();
         if (!_http.DefaultRequestHeaders.Contains("User-Agent"))
         {
-            _http.DefaultRequestHeaders.Add("User-Agent", "Sumrak-VPN-Desktop/2.2.21");
+            _http.DefaultRequestHeaders.Add("User-Agent", "Sumrak-VPN-Desktop/2.2.23");
         }
     }
 

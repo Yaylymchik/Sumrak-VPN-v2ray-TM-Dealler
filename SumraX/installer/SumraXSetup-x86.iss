@@ -1,7 +1,7 @@
 ; Sumrak VPN — 32-bit (x86) Inno Setup
 
 #define MyAppName "Sumrak VPN"
-#define MyAppVersion "2.2.21"
+#define MyAppVersion "2.2.23"
 #define MyAppPublisher "Sumrak VPN"
 #define MyAppPublisherURL "https://github.com/Yaylymchik/Sumrak-VPN-v2ray-PC"
 #define MyAppSupportURL "https://github.com/Yaylymchik/Sumrak-VPN-v2ray-PC/issues"

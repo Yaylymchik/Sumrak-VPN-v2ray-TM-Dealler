@@ -19,6 +19,7 @@ if (-not $SkipXrayDownload) {
 
 dotnet publish $AppProj `
     -c $Configuration `
+    -f net8.0-windows10.0.19041.0 `
     -r $Runtime `
     --self-contained true `
     -p:PublishSingleFile=true `

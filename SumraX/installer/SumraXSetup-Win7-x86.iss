@@ -1,7 +1,7 @@
 ; Sumrak VPN — Windows 7 SP1 / 8.1 x86 + bundled .NET 6 Desktop x86
 
 #define MyAppName "Sumrak VPN"
-#define MyAppVersion "2.2.21"
+#define MyAppVersion "2.2.23"
 #define MyAppPublisher "Sumrak VPN"
 #define MyAppPublisherURL "https://github.com/Yaylymchik/Sumrak-VPN-v2ray-PC"
 #define MyAppExeName "Sumrak VPN.exe"

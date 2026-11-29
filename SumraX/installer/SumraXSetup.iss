@@ -2,7 +2,7 @@
 ; Requires Inno Setup 6: https://jrsoftware.org/isinfo.php
 
 #define MyAppName "Sumrak VPN"
-#define MyAppVersion "2.2.21"
+#define MyAppVersion "2.2.23"
 #define MyAppPublisher "Sumrak VPN"
 #define MyAppPublisherURL "https://github.com"
 #define MyAppSupportURL "https://github.com"
