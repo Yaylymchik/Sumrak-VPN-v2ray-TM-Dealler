@@ -10,6 +10,9 @@
         android:id="@+id/import_qrcode"
         android:title="@string/menu_item_import_config_qrcode" />
     <item
+        android:id="@+id/import_local"
+        android:title="@string/menu_item_import_config_npvs_file" />
+    <item
         android:id="@+id/home_manual_input"
         android:title="@string/sumrax_home_manual_input">
         <menu>

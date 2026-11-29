@@ -7,6 +7,7 @@ import android.content.Intent
 import android.view.View
 import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.Menu
@@ -157,6 +158,16 @@ class MainActivity : HelperBaseActivity() {
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {
         }
+
+        if (savedInstanceState == null) {
+            handleIncomingImportIntent(intent)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingImportIntent(intent)
     }
 
     private fun maybeShowOnboarding() {
@@ -1649,6 +1660,64 @@ class MainActivity : HelperBaseActivity() {
         }
     }
 
+    private fun handleIncomingImportIntent(intent: Intent?) {
+        val action = intent?.action ?: return
+        when (action) {
+            Intent.ACTION_VIEW -> {
+                val uri = intent.data ?: return
+                if (!isImportableNpvsUri(uri, intent.type)) return
+                readContentFromUri(uri)
+                intent.setAction(null)
+                intent.data = null
+            }
+
+            Intent.ACTION_SEND -> {
+                if (intent.type == "text/plain") return
+                val streamUri = getSendStreamUri(intent) ?: return
+                if (!isImportableNpvsUri(streamUri, intent.type)) return
+                readContentFromUri(streamUri)
+                intent.setAction(null)
+            }
+        }
+    }
+
+    private fun getSendStreamUri(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+
+    private fun isImportableNpvsUri(uri: Uri, mimeType: String?): Boolean {
+        val name = uri.lastPathSegment?.lowercase().orEmpty()
+        if (name.endsWith(".npvs") || name.endsWith(".npvt") || name.endsWith(".npvo")) {
+            return true
+        }
+        if (mimeType?.contains("octet", ignoreCase = true) == true) {
+            return true
+        }
+        val prefix = readUriPrefixBytes(uri)
+        return prefix.isNotEmpty() && NpvsImportHelper.isBinaryNpvsV5(prefix)
+    }
+
+    private fun readUriPrefixBytes(uri: Uri, maxLen: Int = 16): ByteArray {
+        return try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                val buf = ByteArray(maxLen)
+                val n = input.read(buf)
+                when {
+                    n <= 0 -> ByteArray(0)
+                    n >= maxLen -> buf
+                    else -> buf.copyOf(n)
+                }
+            } ?: ByteArray(0)
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to peek NPVS file", e)
+            ByteArray(0)
+        }
+    }
+
     /**
      * read content from uri
      */
@@ -1665,6 +1734,7 @@ class MainActivity : HelperBaseActivity() {
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to read content from URI", e)
+            toastError(R.string.toast_failure)
         }
     }
 

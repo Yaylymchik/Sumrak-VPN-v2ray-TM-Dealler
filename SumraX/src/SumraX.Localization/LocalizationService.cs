@@ -307,6 +307,10 @@ public sealed class LocalizationService : ILocalizationService
             "Lokal portlar {0}/{1} busy. Beýleki VPN ýapyň ýa-da SumraX-y gaýtadan başladyň."),
         ["ConnectionLost"] = Dict("Connection lost.", "Соединение потеряно.", "Baglanyşyk ýitdi."),
         ["ParseFileFailed"] = Dict("Could not parse config file.", "Не удалось разобрать файл конфигурации.", "Sazlama faýly analiz edilmedi."),
+        ["NpvsDecryptFailed"] = Dict(
+            "Could not decrypt NPVS/NPVT config (wrong password or unsupported format).",
+            "Не удалось расшифровать NPVS/NPVT (неверный пароль или неподдерживаемый формат).",
+            "NPVS/NPVT şifre açylmady (ýalňyş parol ýa-da format goldanok)."),
         ["QrNotFound"] = Dict("No valid VPN QR code found in image.", "В изображении не найден QR-код VPN.", "Suratda VPN QR kody tapylmady."),
         ["ImportedFromQr"] = Dict("Imported from QR: {0}", "Импорт из QR: {0}", "QR-dan import: {0}"),
         ["AddedServer"] = Dict("Added: {0}", "Добавлен: {0}", "Goşuldy: {0}"),
@@ -836,7 +840,10 @@ public sealed class LocalizationService : ILocalizationService
         ["LangTurkmen"] = Dict("Turkmen", "Туркменский", "Türkmen"),
 
         // File dialogs
-        ["ConfigFileFilter"] = Dict("Config (*.json;*.txt)|*.json;*.txt|All|*.*", "Конфиг (*.json;*.txt)|*.json;*.txt|Все|*.*", "Sazlama (*.json;*.txt)|*.json;*.txt|Hemmesi|*.*"),
+        ["ConfigFileFilter"] = Dict(
+            "Config (*.json;*.txt;*.npvs;*.npvt)|*.json;*.txt;*.npvs;*.npvt|All|*.*",
+            "Конфиг (*.json;*.txt;*.npvs;*.npvt)|*.json;*.txt;*.npvs;*.npvt|Все|*.*",
+            "Sazlama (*.json;*.txt;*.npvs;*.npvt)|*.json;*.txt;*.npvs;*.npvt|Hemmesi|*.*"),
         ["ImageFileFilter"] = Dict("Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp", "Изображения (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp", "Suratlar (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"),
     };
 

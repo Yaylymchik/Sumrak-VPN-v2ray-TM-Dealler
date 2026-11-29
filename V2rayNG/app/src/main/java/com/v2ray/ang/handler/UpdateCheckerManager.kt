@@ -8,6 +8,7 @@ import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -69,9 +70,19 @@ object UpdateCheckerManager {
 
     private fun pickApkAsset(latest: GitHubRelease): GitHubRelease.Asset? {
         val apks = latest.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
-        return apks.firstOrNull { it.name.contains("universal", ignoreCase = true) }
-            ?: apks.firstOrNull { it.name.contains("arm64", ignoreCase = true) }
-            ?: apks.firstOrNull()
+        if (apks.isEmpty()) return null
+
+        val flavorPool = if (Utils.isGoogleFlavor()) {
+            apks.filter { !it.name.contains("-fdroid", ignoreCase = true) }
+        } else {
+            apks.filter { it.name.contains("-fdroid", ignoreCase = true) }
+        }
+        val pool = flavorPool.ifEmpty { apks }
+
+        return pool.firstOrNull { it.name.contains("universal", ignoreCase = true) }
+            ?: pool.firstOrNull { it.name.contains("arm64-v8a", ignoreCase = true) }
+            ?: pool.firstOrNull { it.name.contains("arm64", ignoreCase = true) }
+            ?: pool.firstOrNull()
     }
 
     private fun fetchReleasesJson(apiUrl: String): String? {

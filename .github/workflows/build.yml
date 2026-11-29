@@ -142,9 +142,12 @@ jobs:
       - name: Resolve APK output directory
         id: apk_dir
         run: |
-          APK_DIR="$(find "${{ github.workspace }}/V2rayNG/app/build/outputs/apk" -type d -name release | head -n 1)"
+          APK_DIR="${{ github.workspace }}/V2rayNG/app/build/outputs/apk/playstore/release"
+          if [ -z "$(find "$APK_DIR" -name '*.apk' -print -quit 2>/dev/null)" ]; then
+            APK_DIR="$(find "${{ github.workspace }}/V2rayNG/app/build/outputs/apk" -type d -path '*/playstore/release' | head -n 1)"
+          fi
           if [ -z "$APK_DIR" ] || [ -z "$(find "$APK_DIR" -name '*.apk' -print -quit)" ]; then
-            echo "No release APKs found under V2rayNG/app/build/outputs/apk"
+            echo "No playstore release APKs found under V2rayNG/app/build/outputs/apk"
             exit 1
           fi
           echo "path=$APK_DIR" >> "$GITHUB_OUTPUT"

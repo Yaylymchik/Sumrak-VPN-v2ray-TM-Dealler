@@ -834,16 +834,28 @@ public partial class ServersViewModel : LocalizableViewModelBase
             return;
         }
 
-        var profile = await _import.ImportFromFileAsync(dlg.FileName);
-        if (profile == null)
+        IsTesting = true;
+        try
         {
-            StatusMessage = L("ParseFileFailed");
-            return;
-        }
+            var result = await _import.ImportProfilesFromFileAsync(dlg.FileName);
+            if (!result.Success)
+            {
+                StatusMessage = result.Error ?? L("ParseFileFailed");
+                return;
+            }
 
-        await _servers.SaveAsync(profile);
-        StatusMessage = F("ImportedServer", profile.Name);
-        await LoadAsync();
+            foreach (var server in result.Servers)
+            {
+                await _servers.SaveAsync(server);
+            }
+
+            StatusMessage = F("BatchImportResult", result.Servers.Count, result.Skipped, 0);
+            await LoadAsync();
+        }
+        finally
+        {
+            IsTesting = false;
+        }
     }
 
     [RelayCommand]

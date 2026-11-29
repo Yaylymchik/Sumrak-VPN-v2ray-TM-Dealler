@@ -6,6 +6,8 @@ using SumraX.Core.Enums;
 using SumraX.Core.Interfaces;
 using SumraX.Core.Models;
 using SumraX.Infrastructure.Security;
+using SumraX.Infrastructure.Vpn.Npvs;
+using System.Text;
 
 namespace SumraX.Infrastructure.Vpn;
 
@@ -287,32 +289,43 @@ public sealed class ConfigImportService : IConfigImportService
         }
     }
 
-    public async Task<ServerProfile?> ImportFromFileAsync(string filePath)
+    public async Task<SubscriptionImportResult> ImportProfilesFromFileAsync(string filePath)
     {
         if (!File.Exists(filePath))
+        {
+            return new SubscriptionImportResult { Error = _loc.Get("ParseFileFailed") };
+        }
+
+        var bytes = await File.ReadAllBytesAsync(filePath);
+        if (NpvsV5Decryptor.IsNpvsV5(bytes))
+        {
+            var payload = NpvsV5Decryptor.DecryptToImportPayload(bytes);
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                return new SubscriptionImportResult { Error = _loc.Get("NpvsDecryptFailed") };
+            }
+
+            return await ImportFromSubscriptionTextAsync(payload);
+        }
+
+        var content = Encoding.UTF8.GetString(bytes).Trim().Trim('\uFEFF');
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return new SubscriptionImportResult { Error = _loc.Get("SubEmpty") };
+        }
+
+        return await ImportFromSubscriptionTextAsync(content);
+    }
+
+    public async Task<ServerProfile?> ImportFromFileAsync(string filePath)
+    {
+        var batch = await ImportProfilesFromFileAsync(filePath);
+        if (!batch.Success)
         {
             return null;
         }
 
-        var content = await File.ReadAllTextAsync(filePath);
-        var ext = Path.GetExtension(filePath).ToLowerInvariant();
-
-        if (ext is ".yaml" or ".yml" || ClashProxyParser.LooksLikeClashYaml(content))
-        {
-            var first = ClashProxyParser.ParseProxies(content).FirstOrDefault();
-            if (first != null)
-            {
-                return first;
-            }
-        }
-
-        if (content.Contains("://"))
-        {
-            var result = await ImportFromSubscriptionTextAsync(content);
-            return result.Success ? result.Servers.FirstOrDefault() : null;
-        }
-
-        return await ImportFromJsonAsync(content);
+        return batch.Servers.FirstOrDefault();
     }
 
     private static IEnumerable<ServerProfile> ExtractProfilesFromJson(string json)
