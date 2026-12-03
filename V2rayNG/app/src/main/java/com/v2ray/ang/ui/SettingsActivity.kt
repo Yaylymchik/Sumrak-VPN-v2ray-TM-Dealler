@@ -131,6 +131,7 @@ class SettingsActivity : BaseActivity() {
                     if (mode != null) {
                         MmkvManager.encodeSettings(AppConfig.PREF_UI_MODE_NIGHT, mode)
                         SettingsManager.setNightMode(mode)
+                        activity?.recreate()
                     }
                     true
                 }
@@ -501,6 +502,7 @@ class SettingsActivity : BaseActivity() {
                                 if (mode != null) {
                                     MmkvManager.encodeSettings(AppConfig.PREF_UI_MODE_NIGHT, mode)
                                     SettingsManager.setNightMode(mode)
+                                    activity?.recreate()
                                 }
                             }
                             recreate -> activity?.recreate()

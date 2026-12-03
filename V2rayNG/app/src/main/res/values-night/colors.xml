@@ -11,6 +11,8 @@
     <!-- SumraX black & yellow -->
     <color name="sumrax_home_bg_top">#0B0D10</color>
     <color name="sumrax_home_bg_bottom">#050608</color>
+    <color name="sumrax_app_vignette_start">#0008090C</color>
+    <color name="sumrax_app_vignette_end">#7008090C</color>
     <color name="sumrax_glass_panel_fill">#D91C2026</color>
     <color name="sumrax_glass_panel_stroke">#1AFFFFFF</color>
     <color name="sumrax_glass_amber_fill">#40FFD600</color>

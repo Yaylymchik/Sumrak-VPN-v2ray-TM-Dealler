@@ -16,9 +16,9 @@
             <gradient
                 android:centerX="0.5"
                 android:centerY="0.38"
-                android:endColor="#7008090C"
+                android:endColor="@color/sumrax_app_vignette_end"
                 android:gradientRadius="520dp"
-                android:startColor="#0008090C"
+                android:startColor="@color/sumrax_app_vignette_start"
                 android:type="radial" />
         </shape>
     </item>
