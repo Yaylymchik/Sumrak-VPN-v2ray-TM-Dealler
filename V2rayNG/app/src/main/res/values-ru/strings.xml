@@ -477,6 +477,10 @@
     <string name="dialog_custom_hwid_hint">Вставьте HWID из панели провайдера</string>
     <string name="toast_custom_hwid_required">Сначала введите HWID</string>
     <string name="toast_npvs_encrypted">Зашифрованный .npvs/.npvt требует пароль. Вставьте ссылки vless/vmess или открытый NPVO1.</string>
+    <string name="dialog_npvs_password_title">Пароль NPVS</string>
+    <string name="dialog_npvs_password_hint">Пароль, заданный создателем конфига</string>
+    <string name="toast_npvs_wrong_password">Неверный пароль NPVS или неподдерживаемый файл.</string>
+    <string name="toast_npvt1_unsupported">NPVT1/NPVTSUB1 (старый white-box) пока не поддерживается. Экспортируйте .npvs, NPVO1 или share-ссылки из NPV Tunnel.</string>
     <string name="sumrax_connection_mode_smart">Авто</string>
     <string name="sumrax_connection_mode_manual">Вручную</string>
     <string name="sumrax_vpn_connected">VPN подключён</string>

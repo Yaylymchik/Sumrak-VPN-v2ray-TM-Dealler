@@ -42,7 +42,7 @@ public interface IConfigImportService
     Task<ServerProfile?> ImportFromLinkAsync(string link);
     Task<ServerProfile?> ImportFromJsonAsync(string json);
     Task<ServerProfile?> ImportFromFileAsync(string filePath);
-    Task<SubscriptionImportResult> ImportProfilesFromFileAsync(string filePath);
+    Task<SubscriptionImportResult> ImportProfilesFromFileAsync(string filePath, string password = "");
     Task<SubscriptionImportResult> ImportFromSubscriptionUrlAsync(string url, CancellationToken cancellationToken = default);
     Task<SubscriptionImportResult> ImportFromSubscriptionTextAsync(string text);
 }

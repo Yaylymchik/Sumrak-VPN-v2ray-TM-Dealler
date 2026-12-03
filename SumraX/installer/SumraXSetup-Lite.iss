@@ -1,7 +1,7 @@
 ; Sumrak VPN Lite — net8 framework-dependent + bundled .NET 8 Desktop Runtime
 
 #define MyAppName "Sumrak VPN"
-#define MyAppVersion "2.2.23"
+#define MyAppVersion "2.2.28"
 #define MyAppPublisher "Sumrak VPN"
 #define MyAppPublisherURL "https://github.com/Yaylymchik/Sumrak-VPN-v2ray-PC"
 #define MyAppExeName "Sumrak VPN.exe"

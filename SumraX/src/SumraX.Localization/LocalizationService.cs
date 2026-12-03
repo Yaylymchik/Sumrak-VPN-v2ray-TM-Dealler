@@ -311,6 +311,19 @@ public sealed class LocalizationService : ILocalizationService
             "Could not decrypt NPVS/NPVT config (wrong password or unsupported format).",
             "Не удалось расшифровать NPVS/NPVT (неверный пароль или неподдерживаемый формат).",
             "NPVS/NPVT şifre açylmady (ýalňyş parol ýa-da format goldanok)."),
+        ["NpvsPasswordRequired"] = Dict(
+            "This NPVS file is password-protected.",
+            "Файл NPVS защищён паролем.",
+            "NPVS faýly parol bilen goralan."),
+        ["NpvsPasswordTitle"] = Dict("NPVS password", "Пароль NPVS", "NPVS paroly"),
+        ["NpvsPasswordPrompt"] = Dict(
+            "Passphrase set by the config creator:",
+            "Пароль, заданный создателем конфига:",
+            "Sazlama döredijisiniň paroly:"),
+        ["Npvt1Unsupported"] = Dict(
+            "NPVT1/NPVTSUB1 (legacy white-box) is not supported yet. Export as .npvs, NPVO1, or share links from NPV Tunnel.",
+            "NPVT1/NPVTSUB1 (старый white-box) пока не поддерживается. Экспортируйте .npvs, NPVO1 или share-ссылки из NPV Tunnel.",
+            "NPVT1/NPVTSUB1 (köne white-box) entek goldanok. NPV Tunnel-dan .npvs, NPVO1 ýa-da share çykaryň."),
         ["QrNotFound"] = Dict("No valid VPN QR code found in image.", "В изображении не найден QR-код VPN.", "Suratda VPN QR kody tapylmady."),
         ["ImportedFromQr"] = Dict("Imported from QR: {0}", "Импорт из QR: {0}", "QR-dan import: {0}"),
         ["AddedServer"] = Dict("Added: {0}", "Добавлен: {0}", "Goşuldy: {0}"),

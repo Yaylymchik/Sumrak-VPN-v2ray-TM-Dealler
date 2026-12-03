@@ -7,7 +7,8 @@ $OutRoot = "D:\Sumrak"
 function Gradle-Value($name) {
     $gradle = Join-Path $AndroidRoot "V2rayNG\app\build.gradle.kts"
     if (-not (Test-Path $gradle)) { return $null }
-    $m = [regex]::Match((Get-Content $gradle -Raw), "$name\s*=\s*""([^""]+)""")
+    $m = [regex]::Match((Get-Content $gradle -Raw), "${name}\s*=\s*(\d+|""([^""]+)"")")
+    if ($m.Success -and $m.Groups[2].Success) { return $m.Groups[2].Value }
     if ($m.Success) { return $m.Groups[1].Value }
     return $null
 }
@@ -36,13 +37,22 @@ if ((Test-Path $androidIcon) -and (Test-Path $desktopIcon)) {
     }
 }
 
+$installerVer = if ($desktopVer) { $desktopVer } else { "2.2.28" }
 $expected = @(
-    "SumraX-VPN-Setup-2.2.21-Smart.exe",
-    "SumraX-VPN-Setup-2.2.21-Lite.exe"
+    "SumraX-VPN-Setup-$installerVer.exe",
+    "SumraX-VPN-Setup-$installerVer-Lite.exe"
 )
 foreach ($name in $expected) {
-    $p = Join-Path $OutRoot $name
-    if (-not (Test-Path $p)) { $issues.Add("Missing in D:\Sumrak: $name") }
+    $found = $false
+    foreach ($searchRoot in @((Join-Path $DesktopRoot "dist"), $OutRoot)) {
+        if (Test-Path (Join-Path $searchRoot $name)) {
+            $found = $true
+            break
+        }
+    }
+    if (-not $found) {
+        $issues.Add("Missing installer: $name (not in SumraX/dist or D:\Sumrak)")
+    }
 }
 
 Write-Host "=== Android <-> Desktop parity ===" -ForegroundColor Cyan

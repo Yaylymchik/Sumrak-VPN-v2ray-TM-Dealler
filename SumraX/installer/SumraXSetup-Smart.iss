@@ -2,15 +2,15 @@
 ; Bundles Win10/11 x64/x86 and Win7/8.1 x64/x86 child installers from ..\dist
 
 #define MyAppName "Sumrak VPN"
-#define MyAppVersion "2.2.23"
+#define MyAppVersion "2.2.28"
 #define MyAppPublisher "Sumrak VPN"
 #define MyAppPublisherURL "https://github.com/Yaylymchik/Sumrak-VPN-v2ray-PC"
 #define MyAppIcon "..\src\SumraX.App\Assets\sumrax.ico"
 
-#define PayloadWin10X64 "..\dist\SumraX-VPN-Setup-2.2.23.exe"
-#define PayloadWin10X86 "..\dist\SumraX-VPN-Setup-2.2.23-x86.exe"
-#define PayloadWin7X64  "..\dist\SumraX-VPN-Setup-2.2.23-Win7.exe"
-#define PayloadWin7X86  "..\dist\SumraX-VPN-Setup-2.2.23-Win7-x86.exe"
+#define PayloadWin10X64 "..\dist\SumraX-VPN-Setup-2.2.28.exe"
+#define PayloadWin10X86 "..\dist\SumraX-VPN-Setup-2.2.28-x86.exe"
+#define PayloadWin7X64  "..\dist\SumraX-VPN-Setup-2.2.28-Win7.exe"
+#define PayloadWin7X86  "..\dist\SumraX-VPN-Setup-2.2.28-Win7-x86.exe"
 
 [Setup]
 AppName={#MyAppName}

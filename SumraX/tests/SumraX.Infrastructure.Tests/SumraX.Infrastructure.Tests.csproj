@@ -12,4 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SumraX.Infrastructure\SumraX.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\V2rayNG\app\src\test\resources\vpn_telekom.npvs" Link="Fixtures\vpn_telekom.npvs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

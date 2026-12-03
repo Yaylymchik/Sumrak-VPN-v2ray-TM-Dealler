@@ -671,6 +671,32 @@ public partial class ServersViewModel : LocalizableViewModelBase
             return;
         }
 
+        if (NpvsImportHelper.IsNpvt1Text(raw))
+        {
+            StatusMessage = L("Npvt1Unsupported");
+            return;
+        }
+
+        if (NpvsImportHelper.IsLikelyEncryptedEnvelope(raw))
+        {
+            var password = PromptNpvsPassword();
+            if (password == null)
+            {
+                return;
+            }
+
+            var payload = NpvsImportHelper.UnwrapEncryptedText(raw, password);
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                StatusMessage = L("NpvsDecryptFailed");
+                return;
+            }
+
+            var batch = await _import.ImportFromSubscriptionTextAsync(payload);
+            await ApplyBatchImportResultAsync(batch);
+            return;
+        }
+
         StatusMessage = L("InvalidSubscriptionFormat");
     }
 
@@ -838,24 +864,49 @@ public partial class ServersViewModel : LocalizableViewModelBase
         try
         {
             var result = await _import.ImportProfilesFromFileAsync(dlg.FileName);
-            if (!result.Success)
+            if (!result.Success && result.Error == L("NpvsPasswordRequired"))
             {
-                StatusMessage = result.Error ?? L("ParseFileFailed");
-                return;
+                var password = PromptNpvsPassword();
+                if (string.IsNullOrEmpty(password))
+                {
+                    StatusMessage = L("NpvsPasswordRequired");
+                    return;
+                }
+
+                result = await _import.ImportProfilesFromFileAsync(dlg.FileName, password);
             }
 
-            foreach (var server in result.Servers)
-            {
-                await _servers.SaveAsync(server);
-            }
-
-            StatusMessage = F("BatchImportResult", result.Servers.Count, result.Skipped, 0);
-            await LoadAsync();
+            await ApplyBatchImportResultAsync(result);
         }
         finally
         {
             IsTesting = false;
         }
+    }
+
+    private string? PromptNpvsPassword()
+    {
+        var loc = App.HostApp.Services.GetRequiredService<ILocalizationService>();
+        var window = new NpvsPasswordWindow(loc) { Owner = Application.Current.MainWindow };
+        return window.ShowDialog() == true ? window.Password : null;
+    }
+
+    private async Task ApplyBatchImportResultAsync(SubscriptionImportResult result)
+    {
+        if (!result.Success)
+        {
+            StatusMessage = result.Error ?? L("ParseFileFailed");
+            return;
+        }
+
+        foreach (var server in result.Servers)
+        {
+            await _servers.SaveAsync(server);
+        }
+
+        StatusMessage = F("BatchImportResult", result.Servers.Count, result.Skipped, 0);
+        ImportLink = string.Empty;
+        await LoadAsync();
     }
 
     [RelayCommand]

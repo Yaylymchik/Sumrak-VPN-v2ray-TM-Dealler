@@ -13,8 +13,8 @@ android {
         applicationId = "com.sumrax.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 757
-        versionName = "2.2.27"
+        versionCode = 758
+        versionName = "2.2.28"
         multiDexEnabled = true
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')

@@ -19,6 +19,12 @@ object NpvsImportHelper {
 
     private val npvs1TokenRegex = Regex("""npvs1:([A-Za-z0-9+/=_-]+)""", RegexOption.IGNORE_CASE)
 
+    fun isNpvt1Text(raw: String): Boolean {
+        val head = raw.trimStart()
+        return head.startsWith("NPVT1", ignoreCase = true) ||
+            head.startsWith("NPVTSUB1", ignoreCase = true)
+    }
+
     fun isLikelyEncryptedNpvsEnvelope(raw: String): Boolean {
         val head = raw.trimStart().take(12)
         if (head.startsWith("NPVT1", ignoreCase = true)) return true
@@ -36,6 +42,24 @@ object NpvsImportHelper {
   /**
    * Decrypts NPVS v5 binary and returns import payload text (share links and/or full v2ray JSON).
    */
+    fun unwrapEncryptedText(context: Context, raw: String, password: String = ""): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || isNpvt1Text(trimmed)) return null
+        val asBytes = trimmed.toByteArray(Charsets.UTF_8)
+        if (isBinaryNpvsV5(asBytes)) {
+            return unwrapBinaryNpvs(context, asBytes, password)
+        }
+        runCatching {
+            val padded = trimmed.padBase64()
+            Base64.getDecoder().decode(padded)
+        }.getOrNull()?.let { decoded ->
+            if (isBinaryNpvsV5(decoded)) {
+                return unwrapBinaryNpvs(context, decoded, password)
+            }
+        }
+        return null
+    }
+
     fun unwrapBinaryNpvs(context: Context, data: ByteArray, password: String = ""): String? {
         if (!isBinaryNpvsV5(data)) return null
         val decrypted = runCatching { NpvsV5Decryptor.decrypt(context, data, password) }.getOrNull()

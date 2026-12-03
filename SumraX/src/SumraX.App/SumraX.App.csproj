@@ -8,10 +8,10 @@
     <AssemblyName>Sumrak VPN</AssemblyName>
     <ApplicationIcon>Assets\sumrax.ico</ApplicationIcon>
     <Description>Premium VPN client powered by Xray-core</Description>
-    <Version>2.2.23</Version>
-    <AssemblyVersion>2.2.23.0</AssemblyVersion>
-    <FileVersion>2.2.23.0</FileVersion>
-    <InformationalVersion>2.2.23</InformationalVersion>
+    <Version>2.2.28</Version>
+    <AssemblyVersion>2.2.28.0</AssemblyVersion>
+    <FileVersion>2.2.28.0</FileVersion>
+    <InformationalVersion>2.2.28</InformationalVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows10.0.19041.0'">
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

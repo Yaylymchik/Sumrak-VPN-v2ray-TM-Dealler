@@ -70,6 +70,7 @@ import com.v2ray.ang.util.ProfileRemarkParser
 import com.v2ray.ang.util.SumrakServerProtocol
 import com.v2ray.ang.util.HwidManager
 import com.v2ray.ang.util.NpvsImportHelper
+import com.v2ray.ang.util.npvs.NpvsV5Decryptor
 import com.v2ray.ang.util.ServerDisplayName
 import com.v2ray.ang.util.SubscriptionDisplayNames
 import com.v2ray.ang.util.ProfileSettingsApplier
@@ -2213,8 +2214,19 @@ class MainActivity : HelperBaseActivity() {
                         countSub > 0 -> applyHomeUiAfterSubscriptionImport()
                         EncryptedCryptResolver.isEncryptedDeeplink(server?.let { EncryptedCryptResolver.canonicalize(it) }) ->
                             toastError(R.string.toast_encrypted_import_failed)
-                        server != null && NpvsImportHelper.isLikelyEncryptedNpvsEnvelope(server) ->
-                            toastError(R.string.toast_npvs_encrypted)
+                        server != null && NpvsImportHelper.isNpvt1Text(server) ->
+                            toastError(R.string.toast_npvt1_unsupported)
+                        server != null && NpvsImportHelper.isLikelyEncryptedNpvsEnvelope(server) -> {
+                            hideLoading()
+                            promptNpvsPassword { password ->
+                                val unwrapped = NpvsImportHelper.unwrapEncryptedText(applicationContext, server, password)
+                                if (unwrapped.isNullOrBlank()) {
+                                    toastError(R.string.toast_npvs_wrong_password)
+                                } else {
+                                    importBatchConfig(unwrapped, fromHome)
+                                }
+                            }
+                        }
                         else -> toastError(R.string.toast_failure)
                     }
                     hideLoading()
@@ -2437,7 +2449,7 @@ class MainActivity : HelperBaseActivity() {
         }
     }
 
-    private fun importBatchConfigBytes(data: ByteArray) {
+    private fun importBatchConfigBytes(data: ByteArray, password: String = "") {
         showLoading()
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -2446,9 +2458,14 @@ class MainActivity : HelperBaseActivity() {
                     data,
                     mainViewModel.subscriptionId,
                     true,
+                    password,
                 )
                 delay(500L)
                 withContext(Dispatchers.Main) {
+                    val needsPassword = count == 0 && countSub == 0 &&
+                        NpvsImportHelper.isBinaryNpvsV5(data) &&
+                        NpvsV5Decryptor.isPassphraseProtected(data) &&
+                        password.isEmpty()
                     when {
                         count > 0 -> {
                             toast(getString(R.string.title_import_config_count, count))
@@ -2456,9 +2473,18 @@ class MainActivity : HelperBaseActivity() {
                             refreshGroupTabTitles()
                         }
                         countSub > 0 -> setupGroupTab()
+                        needsPassword -> {
+                            hideLoading()
+                            promptNpvsPassword { entered ->
+                                importBatchConfigBytes(data, entered)
+                            }
+                        }
+                        password.isNotEmpty() -> toastError(R.string.toast_npvs_wrong_password)
                         else -> toastError(R.string.toast_npvs_encrypted)
                     }
-                    hideLoading()
+                    if (!needsPassword) {
+                        hideLoading()
+                    }
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -2468,6 +2494,24 @@ class MainActivity : HelperBaseActivity() {
                 LogUtil.e(AppConfig.TAG, "Failed to import NPVS binary", e)
             }
         }
+    }
+
+    private fun promptNpvsPassword(onPassword: (String) -> Unit) {
+        val input = android.widget.EditText(this).apply {
+            hint = getString(R.string.dialog_npvs_password_hint)
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            val pad = resources.getDimensionPixelSize(R.dimen.padding_spacing_dp16)
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dialog_npvs_password_title)
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                onPassword(input.text?.toString().orEmpty())
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /**

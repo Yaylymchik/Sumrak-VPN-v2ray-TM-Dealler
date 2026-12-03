@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using SumraX.Infrastructure.Vpn.Npvs;
 
 namespace SumraX.Infrastructure.Vpn;
 
@@ -15,6 +16,13 @@ public static class NpvsImportHelper
         @"npvs1:([A-Za-z0-9+/=_-]+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    public static bool IsNpvt1Text(string raw)
+    {
+        var head = raw.TrimStart();
+        return head.StartsWith("NPVT1", StringComparison.OrdinalIgnoreCase)
+            || head.StartsWith("NPVTSUB1", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool IsLikelyEncryptedEnvelope(string raw)
     {
         var head = raw.TrimStart();
@@ -23,6 +31,37 @@ public static class NpvsImportHelper
         return head.StartsWith("NPVS", StringComparison.OrdinalIgnoreCase)
             && !head.StartsWith("NPVO1", StringComparison.OrdinalIgnoreCase)
             && !raw.Contains("://", StringComparison.Ordinal);
+    }
+
+    public static string? UnwrapEncryptedText(string raw, string password = "")
+    {
+        var trimmed = raw.Trim();
+        if (string.IsNullOrEmpty(trimmed) || IsNpvt1Text(trimmed))
+        {
+            return null;
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(trimmed);
+        if (NpvsV5Decryptor.IsNpvsV5(bytes))
+        {
+            return NpvsV5Decryptor.DecryptToImportPayload(bytes, password);
+        }
+
+        try
+        {
+            var padded = trimmed.PadRight(trimmed.Length + (4 - trimmed.Length % 4) % 4, '=');
+            var decoded = Convert.FromBase64String(padded);
+            if (NpvsV5Decryptor.IsNpvsV5(decoded))
+            {
+                return NpvsV5Decryptor.DecryptToImportPayload(decoded, password);
+            }
+        }
+        catch
+        {
+            // not base64 npvs
+        }
+
+        return null;
     }
 
     public static string? UnwrapToShareLinks(string raw)

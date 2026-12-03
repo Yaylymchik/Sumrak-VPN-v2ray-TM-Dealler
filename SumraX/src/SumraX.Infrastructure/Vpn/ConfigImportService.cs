@@ -149,6 +149,11 @@ public sealed class ConfigImportService : IConfigImportService
         var skipped = 0;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        if (NpvsImportHelper.IsNpvt1Text(text))
+        {
+            return Task.FromResult(new SubscriptionImportResult { Error = _loc.Get("Npvt1Unsupported") });
+        }
+
         var parsedText = NpvsImportHelper.UnwrapToShareLinks(text) ?? text;
 
         foreach (var profile in V2rayNSubscriptionParser.Parse(parsedText))
@@ -289,7 +294,7 @@ public sealed class ConfigImportService : IConfigImportService
         }
     }
 
-    public async Task<SubscriptionImportResult> ImportProfilesFromFileAsync(string filePath)
+    public async Task<SubscriptionImportResult> ImportProfilesFromFileAsync(string filePath, string password = "")
     {
         if (!File.Exists(filePath))
         {
@@ -299,9 +304,14 @@ public sealed class ConfigImportService : IConfigImportService
         var bytes = await File.ReadAllBytesAsync(filePath);
         if (NpvsV5Decryptor.IsNpvsV5(bytes))
         {
-            var payload = NpvsV5Decryptor.DecryptToImportPayload(bytes);
+            var payload = NpvsV5Decryptor.DecryptToImportPayload(bytes, password);
             if (string.IsNullOrWhiteSpace(payload))
             {
+                if (NpvsV5Decryptor.IsPassphraseProtected(bytes) && string.IsNullOrEmpty(password))
+                {
+                    return new SubscriptionImportResult { Error = _loc.Get("NpvsPasswordRequired") };
+                }
+
                 return new SubscriptionImportResult { Error = _loc.Get("NpvsDecryptFailed") };
             }
 
@@ -312,6 +322,11 @@ public sealed class ConfigImportService : IConfigImportService
         if (string.IsNullOrWhiteSpace(content))
         {
             return new SubscriptionImportResult { Error = _loc.Get("SubEmpty") };
+        }
+
+        if (NpvsImportHelper.IsNpvt1Text(content))
+        {
+            return new SubscriptionImportResult { Error = _loc.Get("Npvt1Unsupported") };
         }
 
         return await ImportFromSubscriptionTextAsync(content);

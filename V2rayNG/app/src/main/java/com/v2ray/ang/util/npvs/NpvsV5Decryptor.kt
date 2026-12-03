@@ -21,6 +21,16 @@ object NpvsV5Decryptor {
         data.size >= 9 && data[0] == 'N'.code.toByte() && data[1] == 'P'.code.toByte() &&
             data[2] == 'V'.code.toByte() && data[3] == 'S'.code.toByte() && data[4] == 5.toByte()
 
+    /** Gen2 method 1 — passphrase/PBKDF2; prompts for password on import. */
+    fun isPassphraseProtected(data: ByteArray): Boolean {
+        if (!isNpvsV5(data)) return false
+        val hdrLen = readUInt32Be(data, 5)
+        if (9 + hdrLen > data.size || hdrLen < 51) return false
+        val h = data.copyOfRange(9, 9 + hdrLen)
+        if (h.isEmpty() || h[0] != 1.toByte()) return false
+        return (h[50].toInt() and 0xFF) == 1
+    }
+
     fun decrypt(context: Context, data: ByteArray, password: String = ""): NpvsV5DecryptResult {
         require(isNpvsV5(data)) { "Not NPVS v5" }
         val hdrLen = readUInt32Be(data, 5)

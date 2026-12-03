@@ -26,6 +26,29 @@ public static class NpvsV5Decryptor
         && data[3] == (byte)'S'
         && data[4] == 5;
 
+    /// <summary>Gen2 method 1 (passphrase/PBKDF2).</summary>
+    public static bool IsPassphraseProtected(byte[] data)
+    {
+        if (!IsNpvsV5(data))
+        {
+            return false;
+        }
+
+        var hdrLen = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(5));
+        if (9 + hdrLen > data.Length || hdrLen < 51)
+        {
+            return false;
+        }
+
+        var h = data.AsSpan(9, hdrLen);
+        if (h[0] != 1)
+        {
+            return false;
+        }
+
+        return (h[50] & 0xFF) == 1;
+    }
+
     public static string? DecryptToImportPayload(byte[] data, string password = "")
     {
         try
