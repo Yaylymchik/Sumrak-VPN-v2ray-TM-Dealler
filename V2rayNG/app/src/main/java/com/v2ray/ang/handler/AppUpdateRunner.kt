@@ -12,6 +12,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.CheckUpdateResult
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.enums.NotificationChannelType
+import com.v2ray.ang.util.ApkPackageVerifier
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.NotificationHelper
@@ -76,17 +77,25 @@ object AppUpdateRunner {
     val target = apkFileForVersion(context, result.latestVersion)
     val lastStored = MmkvManager.decodeSettingsString(AppConfig.PREF_LAST_APP_UPDATE_VERSION).orEmpty()
     if (lastStored == result.latestVersion && target.exists() && target.length() > 0L) {
-      LogUtil.i(AppConfig.TAG, "AppUpdateRunner: APK already cached for ${result.latestVersion}")
-      return true
+      if (ApkPackageVerifier.matchesPackage(context, target)) {
+        LogUtil.i(AppConfig.TAG, "AppUpdateRunner: APK already cached for ${result.latestVersion}")
+        return true
+      }
+      target.delete()
     }
     val ok = HttpUtil.downloadToFile(
         UrlContentRequest(url = url, timeout = 120_000),
         target,
     )
-    if (!ok) {
+    if (!ok || !target.exists() || target.length() <= 0L) {
       target.delete()
+      return false
     }
-    return ok && target.exists() && target.length() > 0L
+    if (!ApkPackageVerifier.matchesPackage(context, target)) {
+      target.delete()
+      return false
+    }
+    return true
   }
 
   private fun notifyUpdateAvailable(context: Context, result: CheckUpdateResult) {

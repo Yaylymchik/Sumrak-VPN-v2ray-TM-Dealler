@@ -8,7 +8,7 @@ import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
-import com.v2ray.ang.util.Utils
+import com.v2ray.ang.util.ReleaseApkAssetPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -50,6 +50,12 @@ object UpdateCheckerManager {
                 }
 
                 val apkAsset = pickApkAsset(latest)
+                if (apkAsset == null) {
+                    LogUtil.w(
+                        AppConfig.TAG,
+                        "Release ${latest.tagName} has no APK for ${if (ReleaseApkAssetPicker.isPlaystoreDistribution()) "playstore" else "fdroid"}",
+                    )
+                }
                 CheckUpdateResult(
                     checkSucceeded = true,
                     hasUpdate = true,
@@ -69,20 +75,10 @@ object UpdateCheckerManager {
         release.tagName.removePrefix("v").trim()
 
     private fun pickApkAsset(latest: GitHubRelease): GitHubRelease.Asset? {
-        val apks = latest.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
-        if (apks.isEmpty()) return null
-
-        val flavorPool = if (Utils.isGoogleFlavor()) {
-            apks.filter { !it.name.contains("-fdroid", ignoreCase = true) }
-        } else {
-            apks.filter { it.name.contains("-fdroid", ignoreCase = true) }
-        }
-        val pool = flavorPool.ifEmpty { apks }
-
-        return pool.firstOrNull { it.name.contains("universal", ignoreCase = true) }
-            ?: pool.firstOrNull { it.name.contains("arm64-v8a", ignoreCase = true) }
-            ?: pool.firstOrNull { it.name.contains("arm64", ignoreCase = true) }
-            ?: pool.firstOrNull()
+        val names = latest.assets.map { it.name }
+        val picked = ReleaseApkAssetPicker.pick(ReleaseApkAssetPicker.isPlaystoreDistribution(), names)
+            ?: return null
+        return latest.assets.firstOrNull { it.name == picked }
     }
 
     private fun fetchReleasesJson(apiUrl: String): String? {
