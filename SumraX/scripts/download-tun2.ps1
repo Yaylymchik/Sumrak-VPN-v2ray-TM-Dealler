@@ -31,7 +31,10 @@ if (-not $asset) {
 Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipPath -UseBasicParsing
 Expand-Archive -Path $zipPath -DestinationPath $TargetDir -Force
 Get-ChildItem $TargetDir -Recurse -Filter "tun2proxy-bin.exe" | ForEach-Object {
-    Copy-Item $_.FullName (Join-Path $TargetDir "tun2proxy-bin.exe") -Force
+    $dest = Join-Path $TargetDir "tun2proxy-bin.exe"
+    if (-not ($_.FullName.Equals($dest, [StringComparison]::OrdinalIgnoreCase))) {
+        Copy-Item $_.FullName $dest -Force
+    }
     if (Test-Path (Join-Path $_.DirectoryName "tun2proxy.dll")) {
         Copy-Item (Join-Path $_.DirectoryName "tun2proxy.dll") $TargetDir -Force
     }

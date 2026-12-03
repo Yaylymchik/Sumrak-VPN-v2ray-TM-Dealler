@@ -7,9 +7,8 @@
         xmlns:conv="clr-namespace:SumraX.App.Converters"
         Title="{Binding AppTitle}"
         Icon="/Assets/sumrax-icon.png"
-        Width="420" Height="820"
-        MinWidth="380" MinHeight="680"
-        MaxWidth="520" MaxHeight="950"
+        Width="1280" Height="720"
+        MinWidth="1120" MinHeight="680"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
@@ -18,6 +17,7 @@
         TextOptions.TextRenderingMode="ClearType">
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ServersViewModel}"><views:ServersView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SpeedViewModel}"><views:SpeedView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SecurityViewModel}"><views:SecurityView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AiViewModel}"><views:AiView/></DataTemplate>
@@ -25,156 +25,96 @@
         <BooleanToVisibilityConverter x:Key="BoolVis"/>
         <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolVis"/>
         <conv:InverseBoolConverter x:Key="InverseBool"/>
+        <conv:NavPageVisibilityConverter x:Key="NavPageVis"/>
     </Window.Resources>
 
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="3*" MinWidth="210" MaxWidth="300"/>
+            <ColumnDefinition Width="17*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Curtain sidebar: collapsed icon rail → expands like a drawer -->
         <Border x:Name="SidebarBorder"
                 Grid.Column="0"
-                Width="56"
-                Visibility="{Binding ShowSidebarRail, Converter={StaticResource BoolVis}}"
                 Background="{DynamicResource SidebarBackground}"
-                BorderBrush="#55FFD400"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="0,0,1,0"
-                Opacity="0.98"
-                ClipToBounds="True"
-                MouseLeave="Sidebar_MouseLeave">
-            <DockPanel Margin="0,8,0,8">
-                <!-- Brand + pin -->
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <Grid Margin="6,0,6,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                            <ctrl:CyberLogo Width="32" Height="32" Margin="4,0,0,0"
-                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <StackPanel VerticalAlignment="Center" Margin="8,0,0,0"
-                                        Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}">
-                                <TextBlock Text="Sumrak VPN" FontFamily="{StaticResource PrimaryFont}" FontSize="14" FontWeight="Bold"
-                                           Foreground="{DynamicResource NeonBlueBrush}"/>
-                                <TextBlock Text="{Binding ModeBadgeLabel}" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource NeonBlueBrush}" Margin="0,1,0,0"
-                                           TextTrimming="CharacterEllipsis" MaxWidth="100"/>
-                            </StackPanel>
-                        </StackPanel>
-                        <Button Grid.Column="1"
-                                Style="{StaticResource SecondaryButton}"
-                                Command="{Binding ToggleSidebarCommand}"
-                                ToolTip="{Binding SidebarCollapse}"
-                                ToolTipService.InitialShowDelay="600"
-                                Padding="4" MinWidth="24" MinHeight="24"
-                                VerticalAlignment="Top"
-                                Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}">
-                            <TextBlock Text="‹" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource NeonBlueBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Button>
-                    </Grid>
-                    <!-- Expand affordance when collapsed -->
-                    <Button Style="{StaticResource SecondaryButton}"
-                            Command="{Binding ToggleSidebarCommand}"
-                            ToolTip="{Binding SidebarExpand}"
-                            ToolTipService.InitialShowDelay="600"
-                            Margin="8,6,8,0" Padding="4" MinHeight="24"
-                            Visibility="{Binding IsSidebarExpanded, Converter={StaticResource InverseBoolVis}}">
-                        <TextBlock Text="›" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource NeonBlueBrush}"
-                                   HorizontalAlignment="Center"/>
-                    </Button>
-                </StackPanel>
-
-                <StackPanel DockPanel.Dock="Bottom" Margin="8,0"
-                            Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}">
-                    <TextBlock Text="// CODER" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="Bold"
-                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3"/>
-                    <ctrl:CoderCreditBadge Margin="0,0,0,8"/>
-                    <TextBlock Text="{Binding VersionText}" FontFamily="{StaticResource MonoFont}"
-                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding CoreLabel}" FontFamily="{StaticResource MonoFont}"
-                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,1,0,0"/>
-                </StackPanel>
-
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,4,0,0">
-                    <StackPanel Margin="0,0,0,8">
-                        <TextBlock Text="{Binding SectionCore}" Style="{StaticResource SectionHeader}" Margin="10,4,10,6"
-                                   Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                        <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="0" AutomationProperties.Name="{Binding NavHome}"
-                                     ToolTip="{Binding NavHome}"
-                                     ToolTipService.IsEnabled="{Binding IsSidebarExpanded, Converter={StaticResource InverseBool}}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <ctrl:GlowIcon Kind="Home" Tone="Amber" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding NavHome}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
-                                           VerticalAlignment="Center" Margin="8,0,0,0"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="1" AutomationProperties.Name="{Binding NavSpeed}"
-                                     ToolTip="{Binding NavSpeed}"
-                                     ToolTipService.IsEnabled="{Binding IsSidebarExpanded, Converter={StaticResource InverseBool}}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <ctrl:GlowIcon Kind="Pulse" Tone="Cyan" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding NavSpeed}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
-                                           VerticalAlignment="Center" Margin="8,0,0,0"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <TextBlock Text="{Binding SectionSecurity}" Style="{StaticResource SectionHeader}"
-                                   Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                        <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="2" AutomationProperties.Name="{Binding NavSecurity}"
-                                     ToolTip="{Binding NavSecurity}"
-                                     ToolTipService.IsEnabled="{Binding IsSidebarExpanded, Converter={StaticResource InverseBool}}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <ctrl:GlowIcon Kind="Shield" Tone="Amber" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding NavSecurity}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
-                                           VerticalAlignment="Center" Margin="8,0,0,0"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <TextBlock Text="{Binding SectionAi}" Style="{StaticResource SectionHeader}"
-                                   Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                        <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="3" AutomationProperties.Name="{Binding NavAi}"
-                                     ToolTip="{Binding NavAi}"
-                                     ToolTipService.IsEnabled="{Binding IsSidebarExpanded, Converter={StaticResource InverseBool}}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <ctrl:GlowIcon Kind="Ai" Tone="Amber" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding NavAi}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
-                                           VerticalAlignment="Center" Margin="8,0,0,0"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <TextBlock Text="{Binding SectionSystem}" Style="{StaticResource SectionHeader}"
-                                   Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                        <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="4" AutomationProperties.Name="{Binding NavSettings}"
-                                     ToolTip="{Binding NavSettings}"
-                                     ToolTipService.IsEnabled="{Binding IsSidebarExpanded, Converter={StaticResource InverseBool}}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <ctrl:GlowIcon Kind="Settings" Tone="Amber" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding NavSettings}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
-                                           VerticalAlignment="Center" Margin="8,0,0,0"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolVis}}"/>
-                            </StackPanel>
-                        </RadioButton>
+                ClipToBounds="True">
+            <DockPanel Margin="16,20,12,16">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,28">
+                    <Border Width="40" Height="40" CornerRadius="10" Background="#FFD000" Margin="0,0,12,0">
+                        <TextBlock Text="S" FontFamily="{StaticResource BrandFont}" FontSize="22" FontWeight="Bold"
+                                   Foreground="#101012" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="SUMRAK" FontFamily="{StaticResource BrandFont}" FontSize="15" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="VPN" FontFamily="{StaticResource BrandFont}" FontSize="15" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,-2,0,0"/>
                     </StackPanel>
-                </ScrollViewer>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="8,0,0,0">
+                    <TextBlock FontFamily="{StaticResource PrimaryFont}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}">
+                        <Run Text="{Binding VersionText}"/>
+                        <Run Text=" • "/>
+                        <Run Text="{Binding CoreLabel}"/>
+                    </TextBlock>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,0,8">
+                    <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="0"
+                                 AutomationProperties.Name="{Binding NavHome}" ToolTip="{Binding NavHome}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <ctrl:GlowIcon Kind="Home" Tone="Amber" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding NavHome}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="10,0,0,0"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="1"
+                                 AutomationProperties.Name="{Binding NavServers}" ToolTip="{Binding NavServers}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <ctrl:GlowIcon Kind="Globe" Tone="Amber" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding NavServers}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="10,0,0,0"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="2"
+                                 AutomationProperties.Name="{Binding NavSubscriptions}" ToolTip="{Binding NavSubscriptions}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <ctrl:GlowIcon Kind="Import" Tone="Amber" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding NavSubscriptions}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="10,0,0,0"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource SidebarNav}" GroupName="Nav" Checked="Nav_Checked" Tag="3"
+                                 AutomationProperties.Name="{Binding NavSettings}" ToolTip="{Binding NavSettings}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <ctrl:GlowIcon Kind="Settings" Tone="Amber" Width="16" Height="16" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding NavSettings}" FontFamily="{StaticResource PrimaryFont}" FontSize="13" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="10,0,0,0"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
             </DockPanel>
         </Border>
 
         <Grid Grid.Column="1">
-            <ContentControl Content="{Binding CurrentPage}" Margin="0"/>
-            <ctrl:ScanlineOverlay Visibility="{Binding ShowSidebarRail, Converter={StaticResource BoolVis}}"/>
+            <Grid>
+                <Border Visibility="{Binding SelectedNavIndex, Converter={StaticResource NavPageVis}, ConverterParameter=0}">
+                    <views:HomeView DataContext="{Binding Home}"/>
+                </Border>
+                <Border Visibility="{Binding SelectedNavIndex, Converter={StaticResource NavPageVis}, ConverterParameter=1}">
+                    <views:ServersView DataContext="{Binding Servers}"/>
+                </Border>
+                <Border Visibility="{Binding SelectedNavIndex, Converter={StaticResource NavPageVis}, ConverterParameter=settings}">
+                    <views:SettingsView DataContext="{Binding Settings}"/>
+                </Border>
+            </Grid>
             <views:ServerPickerOverlay DataContext="{Binding}"/>
         </Grid>
     </Grid>

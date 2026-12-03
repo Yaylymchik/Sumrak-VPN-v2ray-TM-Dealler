@@ -17,7 +17,6 @@ public partial class SumrakPowerButton : UserControl
         DependencyProperty.Register(nameof(IsConnecting), typeof(bool), typeof(SumrakPowerButton),
             new PropertyMetadata(false, OnVisualChanged));
 
-    private Storyboard? _pulse;
     private Storyboard? _spin;
 
     public System.Windows.Input.ICommand? Command
@@ -43,7 +42,6 @@ public partial class SumrakPowerButton : UserControl
         InitializeComponent();
         Loaded += (_, _) =>
         {
-            _pulse = (Storyboard)FindResource("PulseRing");
             _spin = (Storyboard)FindResource("SpinRing");
             ApplyVisual();
         };
@@ -59,18 +57,13 @@ public partial class SumrakPowerButton : UserControl
 
     private void ApplyVisual()
     {
-        _pulse?.Stop(RingOuter);
-        _spin?.Stop(RingSpin);
-        RingSpin.Opacity = 0;
-
+        _spin?.Stop(TickRing);
+        TickRing.Opacity = IsConnecting ? 1 : 0.35;
         if (IsConnecting)
         {
-            RingSpin.Opacity = 0.9;
-            _spin?.Begin(RingSpin, true);
+            _spin?.Begin(TickRing, true);
         }
-        else if (IsConnected)
-        {
-            _pulse?.Begin(RingOuter, true);
-        }
+
+        GlowRing.Opacity = IsConnected ? 0.85 : IsConnecting ? 0.45 : 0;
     }
 }

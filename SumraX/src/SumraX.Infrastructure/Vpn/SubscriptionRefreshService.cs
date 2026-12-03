@@ -249,15 +249,16 @@ public sealed class SubscriptionRefreshService : ISubscriptionRefreshService, ID
         // Stamp only when at least one feed actually refreshed, otherwise keep the previous
         // timestamp so the periodic timer retries as soon as the tunnel is back and the
         // UI never claims "updated" after a silent failure.
-        var succeeded = urls.Count > 0 && errors.Count == 0;
-        if (succeeded)
+        var anyUpdated = aggregate.UpdatedServers > 0 || aggregate.RemovedServers > 0;
+        if (urls.Count > 0 && anyUpdated)
         {
             settings.LastSubscriptionRefreshUtc = DateTime.UtcNow;
             await _settings.SaveAsync(settings);
         }
-        else if (errors.Count > 0)
+
+        if (errors.Count > 0)
         {
-            Log.Warn($"Subscription refresh finished with {errors.Count} error(s), timestamp not advanced: {string.Join(" | ", errors)}");
+            Log.Warn($"Subscription refresh finished with {errors.Count} error(s): {string.Join(" | ", errors)}");
         }
 
         return new SubscriptionRefreshResult

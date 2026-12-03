@@ -133,7 +133,10 @@ public partial class ServersViewModel : LocalizableViewModelBase
         GroupMenuDeleteLabel = L("GroupMenuDelete");
     }
 
-    public Task RefreshListAsync() => LoadAsync();
+    private DateTime _lastListLoadUtc = DateTime.MinValue;
+    private int _loadInProgress;
+
+    public Task RefreshListAsync(bool force = false) => LoadAsync(force);
 
     partial void OnSearchQueryChanged(string value) => ApplyFilter();
     partial void OnSortModeChanged(int value) => ApplyFilter();
@@ -293,22 +296,34 @@ public partial class ServersViewModel : LocalizableViewModelBase
     {
         CountryGroups.Clear();
         foreach (var group in FilteredItems
-                     .GroupBy(s => string.IsNullOrWhiteSpace(s.CountryName) ? "Unknown" : s.CountryName)
-                     .OrderBy(g => g.Key))
+                     .GroupBy(ServerLocationLabels.EffectiveCountryCode)
+                     .OrderBy(g => g.Key == "UN" ? "ZZZ" : g.Key, StringComparer.OrdinalIgnoreCase))
         {
             var first = group.First();
+            var code = group.Key;
+            var (_, country) = ServerLocationLabels.FromProfile(first);
+            var displayName = !string.IsNullOrWhiteSpace(country) &&
+                              !country.Equals("Unknown", StringComparison.OrdinalIgnoreCase) &&
+                              country != "—"
+                ? country
+                : ServerLocationLabels.ListPrimaryTitle(first);
+            if (string.IsNullOrWhiteSpace(displayName) || displayName == "—")
+            {
+                displayName = code == "UN" ? L("UnknownCountryGroup") : code;
+            }
+
             var servers = group.OrderBy(s => s.PingMs <= 0 ? int.MaxValue : s.PingMs).ToList();
             var isActive = !string.IsNullOrWhiteSpace(_lastSelectedServerId) &&
                            servers.Any(s => s.Id == _lastSelectedServerId);
 
             CountryGroups.Add(new ServerCountryGroup
             {
-                CountryName = group.Key,
-                CountryCode = first.CountryCode,
-                FlagEmoji = CountryFlagConverter.ToFlag(first.CountryCode),
+                CountryName = displayName,
+                CountryCode = code,
+                FlagEmoji = CountryFlagConverter.ToFlag(code),
                 Servers = new ObservableCollection<ServerProfile>(servers),
                 IsActive = isActive,
-                IsExpanded = isActive
+                IsExpanded = isActive || CountryGroups.Count == 0
             });
         }
     }
@@ -373,7 +388,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
                 return;
             }
 
-            await LoadAsync();
+            await LoadAsync(force: true);
             App.HostApp.Services.GetRequiredService<HomeViewModel>().RefreshSelectedServer();
         }
         finally
@@ -466,7 +481,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
             await _settings.SaveAsync(settings);
         }
 
-        await LoadAsync();
+        await LoadAsync(force: true);
         App.HostApp.Services.GetRequiredService<HomeViewModel>().RefreshSelectedServer();
     }
 
@@ -490,7 +505,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
                 await _servers.UpdateMetricsAsync(server.Id, server.PingMs, server.LoadPercent, server.DownloadMbps, server.UploadMbps);
             }
 
-            await LoadAsync();
+            await LoadAsync(force: true);
             StatusMessage = L("PingTestCompleted");
         }
         finally
@@ -507,27 +522,50 @@ public partial class ServersViewModel : LocalizableViewModelBase
     }
 
     [RelayCommand]
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool force = false)
     {
-        var settings = await _settings.GetAsync();
-        _lastSelectedServerId = settings.LastSelectedServerId;
-        _subscriptionTraffic = settings.SubscriptionTraffic;
-        _subscriptionRemarks = settings.SubscriptionRemarks;
-        _subscriptionItems = settings.SubscriptionItems;
-        _pinnedSubscriptionUrls = settings.PinnedSubscriptionUrls.ToList();
-        OnPropertyChanged(nameof(SelectedServerId));
-
-        Items.Clear();
-        foreach (var s in await _servers.GetAllAsync())
+        if (!force && Items.Count > 0 &&
+            DateTime.UtcNow - _lastListLoadUtc < TimeSpan.FromSeconds(20))
         {
-            if (!CoreSelector.IsSupported(s.Protocol))
-            {
-                continue;
-            }
-
-            Items.Add(s);
+            return;
         }
-        ApplyFilter();
+
+        if (Interlocked.CompareExchange(ref _loadInProgress, 1, 0) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var settings = await _settings.GetAsync();
+            _lastSelectedServerId = settings.LastSelectedServerId;
+            _subscriptionTraffic = settings.SubscriptionTraffic;
+            _subscriptionRemarks = settings.SubscriptionRemarks;
+            _subscriptionItems = settings.SubscriptionItems;
+            _pinnedSubscriptionUrls = settings.PinnedSubscriptionUrls.ToList();
+
+            var servers = (await _servers.GetAllAsync())
+                .Where(s => CoreSelector.IsSupported(s.Protocol))
+                .ToList();
+
+            await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                OnPropertyChanged(nameof(SelectedServerId));
+                Items.Clear();
+                foreach (var s in servers)
+                {
+                    Items.Add(s);
+                }
+
+                ApplyFilter();
+            });
+
+            _lastListLoadUtc = DateTime.UtcNow;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _loadInProgress, 0);
+        }
     }
 
     [RelayCommand]
@@ -571,7 +609,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
 
         server.IsFavorite = !server.IsFavorite;
         await _servers.SetFavoriteAsync(server.Id, server.IsFavorite);
-        await LoadAsync();
+        await LoadAsync(force: true);
         ApplyFilter();
     }
 
@@ -584,7 +622,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
         }
 
         await _servers.DeleteAsync(server.Id);
-        await LoadAsync();
+        await LoadAsync(force: true);
     }
 
     [RelayCommand]
@@ -641,7 +679,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
                     await _servers.SaveAsync(profile);
                     ImportLink = string.Empty;
                     StatusMessage = F("ImportedServer", profile.Name);
-                    await LoadAsync();
+                    await LoadAsync(force: true);
                 }
                 else
                 {
@@ -667,7 +705,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
             await _servers.SaveAsync(profile);
             ImportLink = string.Empty;
             StatusMessage = F("ImportedServer", profile.Name);
-            await LoadAsync();
+            await LoadAsync(force: true);
             return;
         }
 
@@ -768,7 +806,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
 
             ImportLink = string.Empty;
             StatusMessage = F("BatchImportResult", imported, skipped, errors);
-            await LoadAsync();
+            await LoadAsync(force: true);
         }
         finally
         {
@@ -810,7 +848,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
 
             ImportLink = string.Empty;
             StatusMessage = F("SubRefreshCompleted", refresh.UpdatedServers, refresh.RemovedServers, refresh.Skipped);
-            await LoadAsync();
+            await LoadAsync(force: true);
         }
         finally
         {
@@ -835,12 +873,20 @@ public partial class ServersViewModel : LocalizableViewModelBase
             var result = await _subRefresh.RefreshAllAsync();
             if (!result.Success)
             {
-                StatusMessage = F("SubRefreshFailed", string.Join("; ", result.Errors));
-                return;
+                StatusMessage = result.UpdatedServers > 0
+                    ? F("SubRefreshPartial", result.UpdatedServers)
+                    : F("SubRefreshFailed", string.Join("; ", result.Errors));
+            }
+            else
+            {
+                StatusMessage = F("SubRefreshCompleted", result.UpdatedServers, result.RemovedServers, result.Skipped);
             }
 
-            StatusMessage = F("SubRefreshCompleted", result.UpdatedServers, result.RemovedServers, result.Skipped);
-            await LoadAsync();
+            if (!result.Success && result.UpdatedServers == 0)
+            {
+                return;
+            }
+            await LoadAsync(force: true);
         }
         finally
         {
@@ -906,7 +952,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
 
         StatusMessage = F("BatchImportResult", result.Servers.Count, result.Skipped, 0);
         ImportLink = string.Empty;
-        await LoadAsync();
+        await LoadAsync(force: true);
     }
 
     [RelayCommand]
@@ -930,7 +976,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
 
         await _servers.SaveAsync(profile);
         StatusMessage = F("ImportedFromQr", profile.Name);
-        await LoadAsync();
+        await LoadAsync(force: true);
     }
 
     [RelayCommand]
@@ -945,7 +991,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
 
         await _servers.SaveAsync(window.Result);
         StatusMessage = F("AddedServer", window.Result.Name);
-        await LoadAsync();
+        await LoadAsync(force: true);
     }
 
     [RelayCommand]
@@ -972,7 +1018,7 @@ public partial class ServersViewModel : LocalizableViewModelBase
                 }
             }
 
-            await LoadAsync();
+            await LoadAsync(force: true);
 
             if (settings.AutoSortAfterTest)
             {

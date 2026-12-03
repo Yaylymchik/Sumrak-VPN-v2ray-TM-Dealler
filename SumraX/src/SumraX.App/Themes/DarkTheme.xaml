@@ -15,30 +15,30 @@
 
     <!-- ============================ PALETTE ============================ -->
 
-    <Color x:Key="BgPrimary">#0A0A0B</Color>
-    <Color x:Key="BgSecondary">#111112</Color>
-    <Color x:Key="BgCard">#161617</Color>
-    <Color x:Key="BgElevated">#1E1E20</Color>
-    <Color x:Key="BgGlass">#131314</Color>
+    <Color x:Key="BgPrimary">#101012</Color>
+    <Color x:Key="BgSecondary">#101012</Color>
+    <Color x:Key="BgCard">#1B1B1D</Color>
+    <Color x:Key="BgElevated">#232326</Color>
+    <Color x:Key="BgGlass">#1B1B1D</Color>
 
-    <Color x:Key="NeonBlue">#FFD400</Color>
+    <Color x:Key="NeonBlue">#FFD000</Color>
     <Color x:Key="NeonGreen">#A8E05F</Color>
     <Color x:Key="CyberPurple">#FFB800</Color>
     <Color x:Key="NeonRed">#FF5C5C</Color>
 
-    <Color x:Key="TextPrimary">#F2F2ED</Color>
-    <Color x:Key="TextSecondary">#B4B4AA</Color>
+    <Color x:Key="TextPrimary">#F5F5F5</Color>
+    <Color x:Key="TextSecondary">#B5B5B8</Color>
     <Color x:Key="TextMuted">#7A7A72</Color>
 
-    <Color x:Key="BorderSubtle">#2A2A2C</Color>
-    <Color x:Key="BorderGlow">#FFD400</Color>
+    <Color x:Key="BorderSubtle">#39393C</Color>
+    <Color x:Key="BorderGlow">#FFD000</Color>
 
     <Color x:Key="Success">#A8E05F</Color>
     <Color x:Key="Danger">#FF5C5C</Color>
     <Color x:Key="Warning">#FFA726</Color>
 
     <Color x:Key="SurfaceInset">#080809</Color>
-    <Color x:Key="SurfaceHover">#1C1C14</Color>
+    <Color x:Key="SurfaceHover">#2A2410</Color>
     <Color x:Key="TerminalBg">#060607</Color>
 
     <!-- On-accent foreground: text that sits on top of a yellow fill -->
@@ -51,6 +51,9 @@
     <SolidColorBrush x:Key="BgCardBrush" Color="{DynamicResource BgCard}"/>
     <SolidColorBrush x:Key="BgElevatedBrush" Color="{DynamicResource BgElevated}"/>
     <SolidColorBrush x:Key="BgGlassBrush" Color="{DynamicResource BgGlass}"/>
+    <!-- Mockup glass panels: frosted card on dark canvas -->
+    <SolidColorBrush x:Key="SumrakGlassFillBrush" Color="#1AFFFFFF"/>
+    <SolidColorBrush x:Key="SumrakGlassBorderBrush" Color="#33FFD400"/>
 
     <SolidColorBrush x:Key="AccentCyanBrush" Color="{DynamicResource NeonBlue}"/>
     <SolidColorBrush x:Key="AccentBlueBrush" Color="{DynamicResource NeonBlue}"/>
@@ -91,16 +94,12 @@
         <GradientStop Color="#8CD13F" Offset="1"/>
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="WindowBackground" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#0A0A0B" Offset="0"/>
-        <GradientStop Color="#12110D" Offset="0.55"/>
-        <GradientStop Color="#0A0A0B" Offset="1"/>
+    <LinearGradientBrush x:Key="WindowBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#101012" Offset="0"/>
+        <GradientStop Color="#101012" Offset="1"/>
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="SidebarBackground" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#0E0E0F" Offset="0"/>
-        <GradientStop Color="#0A0A0B" Offset="1"/>
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="SidebarBackground" Color="#101012"/>
 
     <!-- Yellow hairline used for the "active" edge on cards and nav items -->
     <LinearGradientBrush x:Key="AmberEdge" StartPoint="0,0" EndPoint="0,1">
@@ -284,7 +283,7 @@
     </Style>
 
     <Style x:Key="PageTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="19"/>
+        <Setter Property="FontSize" Value="22"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
@@ -297,6 +296,22 @@
         <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
         <Setter Property="Margin" Value="0,5,0,0"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <Style x:Key="SumrakGlassPanel" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource SumrakGlassFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource SumrakGlassBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="16"/>
+        <Setter Property="Padding" Value="16"/>
+    </Style>
+
+    <Style x:Key="SumrakHomeCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BgCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="18"/>
+        <Setter Property="Padding" Value="20,18"/>
     </Style>
 
     <Style x:Key="SectionHeader" TargetType="TextBlock">
@@ -347,7 +362,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
                             <Setter TargetName="Rail" Property="Opacity" Value="1"/>
-                            <Setter Property="Foreground" Value="{DynamicResource NeonBlueBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -387,7 +402,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{DynamicResource ConnectGradient}" CornerRadius="5"
+                    <Border x:Name="Bd" Background="#FFD000" CornerRadius="10"
                             Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
@@ -423,7 +438,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{DynamicResource ConnectGradient}" CornerRadius="8"
+                    <Border x:Name="Bd" Background="#FFD000" CornerRadius="12"
                             Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
@@ -768,7 +783,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
                         <ScrollViewer x:Name="PART_ContentHost"/>
                     </Border>
                     <ControlTemplate.Triggers>

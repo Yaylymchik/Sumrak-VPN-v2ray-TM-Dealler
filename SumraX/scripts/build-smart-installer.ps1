@@ -8,10 +8,10 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Dist = Join-Path $Root "dist"
 
 $required = @(
-    "SumraX-VPN-Setup-2.2.21.exe",
-    "SumraX-VPN-Setup-2.2.21-x86.exe",
-    "SumraX-VPN-Setup-2.2.21-Win7.exe",
-    "SumraX-VPN-Setup-2.2.21-Win7-x86.exe"
+    "SumraX-VPN-Setup-2.2.28.exe",
+    "SumraX-VPN-Setup-2.2.28-x86.exe",
+    "SumraX-VPN-Setup-2.2.28-Win7.exe",
+    "SumraX-VPN-Setup-2.2.28-Win7-x86.exe"
 )
 
 $missing = @()
@@ -57,9 +57,9 @@ if (-not $iscc) {
 $iss = Join-Path $Root "installer\SumraXSetup-Smart.iss"
 & $iscc $iss
 
-$smart = Join-Path $Dist "SumraX-VPN-Setup-2.2.21-Smart.exe"
+$smart = Join-Path $Dist "SumraX-VPN-Setup-2.2.28-Smart.exe"
 if (Test-Path $smart) {
-    $out = "D:\Sumrak\SumraX-VPN-Setup-2.2.21-Smart.exe"
+    $out = "D:\Sumrak\SumraX-VPN-Setup-2.2.28-Smart.exe"
     Copy-Item $smart $out -Force
     Write-Host "Smart installer ready: $out" -ForegroundColor Green
 }

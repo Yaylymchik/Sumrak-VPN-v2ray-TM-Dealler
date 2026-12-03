@@ -16,6 +16,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _appTitle = "Sumrak VPN";
     [ObservableProperty] private string _versionText = "v1.0.0";
     [ObservableProperty] private string _navHome = "Home";
+    [ObservableProperty] private string _navServers = "Servers";
+    [ObservableProperty] private string _navSubscriptions = "Subscriptions";
     [ObservableProperty] private string _navSecurity = "Security";
     [ObservableProperty] private string _navSpeed = "Speed";
     [ObservableProperty] private string _navSettings = "Settings";
@@ -35,8 +37,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _isSidebarPinned;
     [ObservableProperty] private bool _suppressHoverExpand;
     [ObservableProperty] private string _homeAddSubscriptionLabel = "";
-
-    public bool ShowSidebarRail => SelectedNavIndex != 0;
 
     public HomeViewModel Home { get; }
     public ServersViewModel Servers { get; }
@@ -66,30 +66,46 @@ public partial class MainViewModel : ObservableObject
         Settings = settingsVm;
         Ai = ai;
         _currentPage = home;
+        _isSidebarExpanded = true;
+        _isSidebarPinned = true;
         _versionText = $"v{AppInfo.Version}";
         _loc.LanguageChanged += (_, _) => RefreshTitles();
         _vpn.StatusChanged += (_, _) => RefreshModeBadge();
-        Servers.ServerPicked += () => CloseServerPickerCommand.Execute(null);
-        Security.OpenSpeedRequested += () => SelectedNavIndex = 1;
+        Servers.ServerPicked += OnServerPickedFromList;
+        Security.OpenSpeedRequested += () => SelectedNavIndex = 0;
         RefreshTitles();
     }
 
     partial void OnSelectedNavIndexChanged(int value)
     {
-        OnPropertyChanged(nameof(ShowSidebarRail));
-        CurrentPage = value switch
+        switch (value)
         {
-            0 => Home,
-            1 => Speed,
-            2 => Security,
-            3 => Ai,
-            4 => Settings,
-            _ => Home
-        };
+            case 0:
+            case 1:
+                IsServerPickerOpen = false;
+                if (value == 1)
+                {
+                    _ = Servers.RefreshListAsync(force: false);
+                }
 
-        if (value == 2)
+                break;
+            case 2:
+                IsServerPickerOpen = false;
+                Settings.CurrentSection = SettingsSection.Subscriptions;
+                break;
+            case 3:
+                IsServerPickerOpen = false;
+                Settings.CurrentSection = SettingsSection.Root;
+                break;
+        }
+    }
+
+    private void OnServerPickedFromList()
+    {
+        IsServerPickerOpen = false;
+        if (SelectedNavIndex == 1)
         {
-            _ = Security.ReloadAsync();
+            SelectedNavIndex = 0;
         }
     }
 
@@ -104,10 +120,14 @@ public partial class MainViewModel : ObservableObject
     private void OpenHomeAddSubscription() => OpenSettingsSubscriptions();
 
     [RelayCommand]
-    private void OpenSettings() => SelectedNavIndex = 4;
+    private void OpenSettings() => SelectedNavIndex = 3;
 
     [RelayCommand]
-    private void OpenAi() => SelectedNavIndex = 3;
+    private void OpenAi()
+    {
+        SelectedNavIndex = 3;
+        Settings.CurrentSection = SettingsSection.Diagnostics;
+    }
 
     [RelayCommand]
     private void CloseServerPicker() => IsServerPickerOpen = false;
@@ -151,13 +171,13 @@ public partial class MainViewModel : ObservableObject
 
     public void OpenSettingsRouting()
     {
-        SelectedNavIndex = 4;
+        SelectedNavIndex = 3;
         Settings.CurrentSection = SettingsSection.Routing;
     }
 
     public void OpenSettingsSubscriptions(string? subscriptionUrl = null)
     {
-        SelectedNavIndex = 4;
+        SelectedNavIndex = 2;
         if (string.IsNullOrWhiteSpace(subscriptionUrl))
         {
             Settings.CurrentSection = SettingsSection.Subscriptions;
@@ -170,7 +190,7 @@ public partial class MainViewModel : ObservableObject
 
     public void OpenSettingsSubscriptionPing(string? subscriptionUrl)
     {
-        SelectedNavIndex = 4;
+        SelectedNavIndex = 2;
         Settings.NavigateToSubscriptionPingEdit(subscriptionUrl);
     }
 
@@ -178,6 +198,8 @@ public partial class MainViewModel : ObservableObject
     {
         AppTitle = _loc.Get("AppTitle");
         NavHome = _loc.Get("NavHome");
+        NavServers = _loc.Get("NavServers");
+        NavSubscriptions = _loc.Get("NavSubscriptions");
         NavSecurity = _loc.Get("NavSecurity");
         NavSpeed = _loc.Get("NavSpeed");
         NavSettings = _loc.Get("NavSettings");

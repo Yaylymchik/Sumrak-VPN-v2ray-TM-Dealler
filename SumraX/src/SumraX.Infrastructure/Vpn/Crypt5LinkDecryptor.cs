@@ -17,6 +17,21 @@ public static class Crypt5LinkDecryptor
 
         foreach (var candidate in PayloadCandidates(payload.Trim()))
         {
+            if (HappCrypt5DirectDecryptor.TryDecrypt(candidate, out decrypted))
+            {
+                return true;
+            }
+
+            var reordered = ReorderSixCharChunks(candidate);
+            if (!string.Equals(reordered, candidate, StringComparison.Ordinal) &&
+                HappCrypt5DirectDecryptor.TryDecrypt(reordered, out decrypted))
+            {
+                return true;
+            }
+        }
+
+        foreach (var candidate in PayloadCandidates(payload.Trim()))
+        {
             var step1 = ReorderSixCharChunks(candidate);
             foreach (var mid in new[] { step1, ShuffleEightCharChunks(step1), Reverse(step1) })
             {

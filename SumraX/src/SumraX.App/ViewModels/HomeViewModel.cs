@@ -9,6 +9,7 @@ using SumraX.Core.Models;
 using SumraX.Core.Vpn;
 using SumraX.Infrastructure.Network;
 using SumraX.Infrastructure.Security;
+using SumraX.App;
 using SumraX.Infrastructure.Vpn;
 
 namespace SumraX.App.ViewModels;
@@ -48,6 +49,7 @@ public partial class HomeViewModel : LocalizableViewModelBase
     [ObservableProperty] private int _connectionProgress;
     [ObservableProperty] private string _countryFlag = "🌍";
     [ObservableProperty] private string _serverDisplayName = "";
+    [ObservableProperty] private string _serverLocationLine = "";
     [ObservableProperty] private string _selectServerLabel = "";
     [ObservableProperty] private string _encryptingLabel = "";
     [ObservableProperty] private string _stayOnPageHint = "";
@@ -82,6 +84,13 @@ public partial class HomeViewModel : LocalizableViewModelBase
     [ObservableProperty] private bool _serversListHidden;
     [ObservableProperty] private string _hideAllLabel = "";
     [ObservableProperty] private string _hwidDisplay = "";
+    [ObservableProperty] private string _homePageTitle = "";
+    [ObservableProperty] private string _serversPanelTitle = "";
+    [ObservableProperty] private string _connectionPanelTitle = "";
+    [ObservableProperty] private string _serverColumnLabel = "";
+    [ObservableProperty] private string _protocolColumnLabel = "";
+    [ObservableProperty] private string _latencyColumnLabel = "";
+    [ObservableProperty] private string _modeSectionLabel = "";
 
     /// <summary>Hide idle status line when server groups are visible.</summary>
     public bool ShowHomeStatusText =>
@@ -359,7 +368,7 @@ public partial class HomeViewModel : LocalizableViewModelBase
                 if (best == null)
                 {
                     ErrorMessage = L("SmartNoServers");
-                    StatusText = L("SystemUnprotected");
+                    StatusText = L("StatusDisconnected");
                     ConnectionStateLabel = "DISCONNECTED";
                     return;
                 }
@@ -592,6 +601,13 @@ public partial class HomeViewModel : LocalizableViewModelBase
         SmartHint = L("SmartTapHint");
         BlockServiceTitle = L("BlockServiceTitle");
         BlockServiceSubtitle = L("BlockServiceSubtitle");
+        HomePageTitle = L("NavHome");
+        ServersPanelTitle = L("NavServers");
+        ConnectionPanelTitle = L("HomeConnectionPanel");
+        ServerColumnLabel = L("TableColumnServer");
+        ProtocolColumnLabel = L("TableColumnProtocol");
+        LatencyColumnLabel = L("TableColumnLatency");
+        ModeSectionLabel = L("HomeModeSection");
         ConnectButtonText = State switch
         {
             ConnectionState.Connected => L("Disconnect"),
@@ -600,10 +616,10 @@ public partial class HomeViewModel : LocalizableViewModelBase
         };
         StatusText = State switch
         {
-            ConnectionState.Connected => L("SystemProtected"),
+            ConnectionState.Connected => L("Protected"),
             ConnectionState.Connecting or ConnectionState.Reconnecting => L("Connecting"),
             ConnectionState.Error => L("ConnectionFailed"),
-            _ => L("SystemUnprotected")
+            _ => L("StatusDisconnected")
         };
         ConnectionStateLabel = State switch
         {
@@ -743,12 +759,14 @@ public partial class HomeViewModel : LocalizableViewModelBase
         if (_activeServer == null)
         {
             ServerDisplayName = L("SelectServer");
+            ServerLocationLine = L("SelectServer");
             CountryFlag = "🌍";
             return;
         }
 
         ServerDisplayName = _activeServer.DisplayName;
-        CountryFlag = ToFlagEmoji(_activeServer.CountryCode);
+        ServerLocationLine = ServerLocationLabels.ConnectionSubtitle(_activeServer);
+        CountryFlag = ToFlagEmoji(ServerLocationLabels.EffectiveCountryCode(_activeServer));
         if (string.IsNullOrWhiteSpace(Country) || Country == "—")
         {
             Country = _activeServer.CountryName;

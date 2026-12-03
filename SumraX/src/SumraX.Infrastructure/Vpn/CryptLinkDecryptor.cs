@@ -102,6 +102,13 @@ public static class CryptLinkDecryptor
 
     public static string UnwrapCryptLink(string input)
     {
+        input = input.Trim();
+        var hashIdx = input.IndexOf('#');
+        if (hashIdx >= 0)
+        {
+            input = input[..hashIdx];
+        }
+
         if (input.Contains('%'))
         {
             input = Uri.UnescapeDataString(input);

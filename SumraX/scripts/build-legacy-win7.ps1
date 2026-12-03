@@ -44,7 +44,7 @@ foreach ($base in @($pubX64, $pubX86)) {
 }
 
 $readme = @"
-Sumrak VPN 2.2.21 — сборка для Windows 7 SP1 / 8.1
+Sumrak VPN 2.2.28 — сборка для Windows 7 SP1 / 8.1
 ==================================================
 Требуется установленный .NET 6 Desktop Runtime (x64 или x86):
 https://dotnet.microsoft.com/download/dotnet/6.0

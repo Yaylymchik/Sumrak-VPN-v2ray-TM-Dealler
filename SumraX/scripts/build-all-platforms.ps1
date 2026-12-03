@@ -66,9 +66,10 @@ foreach ($base in @($pubX64, $pubX86, $pubLite)) {
     }
 }
 
-if ($BuildInstaller -and (Test-Path "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe")) {
+$isccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+if ($BuildInstaller -and (Test-Path $isccPath)) {
   & (Join-Path $PSScriptRoot "download-dotnet-runtimes.ps1")
-  $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+  $iscc = $isccPath
   & $iscc (Join-Path $Root "installer\SumraXSetup.iss")
   if (Test-Path (Join-Path $Root "installer\SumraXSetup-x86.iss")) {
     & $iscc (Join-Path $Root "installer\SumraXSetup-x86.iss")

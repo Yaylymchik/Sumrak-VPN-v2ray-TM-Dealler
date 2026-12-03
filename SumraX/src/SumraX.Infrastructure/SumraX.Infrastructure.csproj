@@ -24,5 +24,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Resources\proxy_set_osx.sh" />
     <EmbeddedResource Include="Resources\npv\gen2_tables.bin.z" />
+    <EmbeddedResource Include="Assets\crypt5-keys.json" />
   </ItemGroup>
 </Project>

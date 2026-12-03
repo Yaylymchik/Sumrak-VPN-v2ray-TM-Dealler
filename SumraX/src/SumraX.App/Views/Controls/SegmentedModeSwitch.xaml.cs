@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media.Animation;
 
 namespace SumraX.App.Views.Controls;
 
@@ -19,7 +18,7 @@ public partial class SegmentedModeSwitch : UserControl
     public SegmentedModeSwitch()
     {
         InitializeComponent();
-        Loaded += (_, _) => UpdateVisual(IsTunMode, animate: false);
+        Loaded += (_, _) => UpdateVisual(IsTunMode);
     }
 
     public bool IsTunMode
@@ -48,31 +47,24 @@ public partial class SegmentedModeSwitch : UserControl
     {
         if (d is SegmentedModeSwitch sw && e.NewValue is bool tun)
         {
-            sw.UpdateVisual(tun, animate: sw.IsLoaded);
+            sw.UpdateVisual(tun);
         }
     }
 
-    private void UpdateVisual(bool tun, bool animate)
+    private void UpdateVisual(bool tun)
     {
-        var target = tun ? 88.0 : 0.0;
-        if (animate)
+        if (Highlight == null)
         {
-            HighlightShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
-                new DoubleAnimation(target, TimeSpan.FromMilliseconds(160))
-                {
-                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-                });
-        }
-        else
-        {
-            HighlightShift.X = target;
+            return;
         }
 
-        ProxyText.Foreground = tun
-            ? (System.Windows.Media.Brush)FindResource("TextSecondaryBrush")
-            : (System.Windows.Media.Brush)FindResource("NeonGreenBrush");
-        TunText.Foreground = tun
-            ? (System.Windows.Media.Brush)FindResource("NeonGreenBrush")
-            : (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
+        Grid.SetColumn(Highlight, tun ? 1 : 0);
+
+        var accent = (System.Windows.Media.Brush)FindResource("NeonBlueBrush");
+        var muted = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
+        ProxyText.Foreground = tun ? muted : accent;
+        ProxyText.FontWeight = tun ? FontWeights.SemiBold : FontWeights.Bold;
+        TunText.Foreground = tun ? accent : muted;
+        TunText.FontWeight = tun ? FontWeights.Bold : FontWeights.SemiBold;
     }
 }
