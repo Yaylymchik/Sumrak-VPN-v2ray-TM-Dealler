@@ -566,6 +566,13 @@ object AngConfigManager {
         }
     }
 
+    fun subscriptionUpdateFailedKey(guid: String): String =
+        "${AppConfig.PREF_SUB_UPDATE_FAILED_PREFIX}$guid"
+
+    fun markSubscriptionUpdateOutcome(guid: String, success: Boolean) {
+        MmkvManager.encodeSettings(subscriptionUpdateFailedKey(guid), !success)
+    }
+
     /**
      * Updates the configuration via a subscription.
      *
@@ -591,14 +598,17 @@ object AngConfigManager {
                 ?.takeIf { resolved -> !EncryptedCryptResolver.isEncryptedDeeplink(resolved) }
                 ?: it.subscription.url
             if (EncryptedCryptResolver.isEncryptedDeeplink(urlRaw)) {
+                markSubscriptionUpdateOutcome(it.guid, false)
                 return SubscriptionUpdateResult(failureCount = 1)
             }
             val url = HttpUtil.toIdnUrl(urlRaw)
             if (!Utils.isValidUrl(url)) {
+                markSubscriptionUpdateOutcome(it.guid, false)
                 return SubscriptionUpdateResult(failureCount = 1)
             }
             if (!it.subscription.allowInsecureUrl) {
                 if (!Utils.isValidSubUrl(url)) {
+                    markSubscriptionUpdateOutcome(it.guid, false)
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
             }
@@ -641,6 +651,7 @@ object AngConfigManager {
             }
             val configText = fetchResult?.body.orEmpty()
             if (configText.isEmpty()) {
+                markSubscriptionUpdateOutcome(it.guid, false)
                 return SubscriptionUpdateResult(failureCount = 1)
             }
 
@@ -657,16 +668,19 @@ object AngConfigManager {
                 seedDaysCountdown(it.guid)
                 seedFinalMaskSettings(it.guid)
                 LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
+                markSubscriptionUpdateOutcome(it.guid, true)
                 return SubscriptionUpdateResult(
                     configCount = count,
                     successCount = 1
                 )
             } else {
                 // Got response but no valid configs parsed
+                markSubscriptionUpdateOutcome(it.guid, false)
                 return SubscriptionUpdateResult(failureCount = 1)
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to update config via subscription", e)
+            markSubscriptionUpdateOutcome(it.guid, false)
             return SubscriptionUpdateResult(failureCount = 1)
         }
     }

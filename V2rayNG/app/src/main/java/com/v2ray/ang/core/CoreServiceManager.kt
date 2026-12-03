@@ -283,6 +283,7 @@ object CoreServiceManager {
             browserDialer!!.start(service, dialerAddr)
         }
 
+        MmkvManager.encodeSettings(AppConfig.PREF_VPN_SESSION_START_MS, System.currentTimeMillis())
         MessageUtil.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
         NotificationManager.startSpeedNotification()
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core started successfully")
@@ -313,6 +314,7 @@ object CoreServiceManager {
             browserDialer = null
         }
 
+        MmkvManager.encodeSettings(AppConfig.PREF_VPN_SESSION_START_MS, 0L)
         MessageUtil.sendMsg2UI(service, AppConfig.MSG_STATE_STOP_SUCCESS, "")
         NotificationManager.cancelNotification()
 

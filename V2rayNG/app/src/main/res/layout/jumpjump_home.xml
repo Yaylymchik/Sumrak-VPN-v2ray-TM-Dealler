@@ -29,6 +29,22 @@
             app:layout_constraintTop_toTopOf="parent"
             app:tint="@color/sumrax_icon_accent" />
 
+        <TextView
+            android:id="@+id/toolbar_main_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/title_server"
+            android:textColor="@color/sumrax_ui_text_primary"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/toolbar_main_add"
+            app:layout_constraintStart_toEndOf="@id/toolbar_main_settings"
+            app:layout_constraintTop_toTopOf="parent" />
+
         <ImageButton
             android:id="@+id/toolbar_main_add"
             android:layout_width="@dimen/sumrax_ui_toolbar_icon_size"
@@ -48,6 +64,14 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
+
+        <include
+            layout="@layout/sumrax_servers_tab_header"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
         <FrameLayout
             android:id="@+id/connection_mode_container"
@@ -105,10 +129,28 @@
             tools:text="↑ 12 KB/s  ↓ 45 KB/s"
             tools:visibility="visible" />
 
+        <TextView
+            android:id="@+id/tv_smart_picked_server"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingHorizontal="12dp"
+            android:textColor="@color/sumrax_ui_text_secondary"
+            android:textSize="12sp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/connection_mode_container"
+            tools:text="Авто: Hy2-UK"
+            tools:visibility="visible" />
+
         <com.v2ray.ang.ui.WatchDaysRemainingView
             android:id="@+id/watch_days_remaining"
-            android:layout_width="@dimen/watch_days_size"
-            android:layout_height="@dimen/watch_days_size"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:layout_marginEnd="@dimen/sumrax_ui_activity_horizontal_margin"
             android:clickable="true"
@@ -125,7 +167,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:barrierDirection="bottom"
-            app:constraint_referenced_ids="connection_mode_container,watch_days_remaining,tv_home_speed_compact" />
+            app:constraint_referenced_ids="connection_mode_container,tv_smart_picked_server,watch_days_remaining,tv_home_speed_compact" />
 
         <ImageView
             android:id="@+id/btn_power_circle"
@@ -134,6 +176,7 @@
             android:layout_marginTop="8dp"
             android:contentDescription="@null"
             android:scaleType="fitCenter"
+            android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="@id/guideline_power_height_max"
             app:layout_constraintDimensionRatio="1:1"
             app:layout_constraintEnd_toEndOf="parent"
@@ -148,14 +191,87 @@
             android:id="@+id/btn_power"
             android:layout_width="0dp"
             android:layout_height="0dp"
+            android:layout_marginTop="8dp"
             android:clickable="true"
             android:contentDescription="@string/jumpjump_connection_status"
             android:focusable="true"
-            android:foreground="?attr/selectableItemBackgroundBorderless"
-            app:layout_constraintBottom_toBottomOf="@id/btn_power_circle"
-            app:layout_constraintEnd_toEndOf="@id/btn_power_circle"
-            app:layout_constraintStart_toStartOf="@id/btn_power_circle"
-            app:layout_constraintTop_toTopOf="@id/btn_power_circle" />
+            app:layout_constraintBottom_toBottomOf="@id/guideline_power_height_max"
+            app:layout_constraintDimensionRatio="1:1"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHeight_max="@dimen/sumrax_ui_power_max_size"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/barrier_below_mode"
+            app:layout_constraintVertical_bias="0"
+            app:layout_constraintWidth_max="@dimen/sumrax_ui_power_max_size" />
+
+        <LinearLayout
+            android:id="@+id/layout_connection_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/sumrax_ui_activity_horizontal_margin"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/btn_power">
+
+            <TextView
+                android:id="@+id/tv_connection_status_primary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="@string/jumpjump_btn_connect"
+                android:textColor="@color/sumrax_ui_text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_connection_status_secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:textColor="@color/sumrax_ui_home_muted"
+                android:textSize="14sp"
+                android:visibility="gone"
+                tools:text="Подключено 00:12:34"
+                tools:visibility="visible" />
+
+            <TextView
+                android:id="@+id/tv_connection_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:textColor="@color/sumrax_error"
+                android:textSize="13sp"
+                android:visibility="gone"
+                tools:text="Нет выбранного сервера"
+                tools:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_connection_retry"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="@string/sumrax_connection_retry"
+                android:textColor="@color/sumrax_accent"
+                android:textSize="14sp"
+                android:visibility="gone"
+                tools:visibility="visible" />
+        </LinearLayout>
 
         <androidx.constraintlayout.widget.Guideline
             android:id="@+id/guideline_power_height_max"
@@ -187,7 +303,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:barrierDirection="bottom"
-            app:constraint_referenced_ids="guideline_power_height_max,btn_power_circle,fl_geo_progress" />
+            app:constraint_referenced_ids="guideline_power_height_max,btn_power,layout_connection_status,fl_geo_progress" />
 
         <TextView
             android:id="@+id/tv_hide_all"
@@ -218,7 +334,7 @@
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
             android:visibility="gone"
-            app:layout_constraintBottom_toTopOf="@id/home_author_footer"
+            app:layout_constraintBottom_toTopOf="@id/card_subscription_summary"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/barrier_below_power"
@@ -318,6 +434,16 @@
                 android:textColor="@color/sumrax_ui_text_secondary"
                 android:textSize="14sp" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_add_subscription"
+                style="@style/Widget.Sumrax.MainTextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/sumrax_empty_add_subscription"
+                app:icon="@drawable/ic_add_24dp"
+                app:iconGravity="textStart" />
+
             <LinearLayout
                 android:id="@+id/layout_no_configs"
                 android:layout_width="match_parent"
@@ -359,7 +485,7 @@
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/btn_power">
+            app:layout_constraintTop_toBottomOf="@id/layout_connection_status">
 
             <TextView
                 android:id="@+id/tv_home_proxy_traffic"
@@ -402,17 +528,15 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tv_connection_error"
+        <include
+            layout="@layout/sumrax_home_subscription_card"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:textColor="@color/sumrax_error"
-            android:textSize="13sp"
-            android:visibility="gone"
+            android:layout_marginHorizontal="@dimen/sumrax_ui_activity_horizontal_margin"
+            android:layout_marginBottom="12dp"
+            app:layout_constraintBottom_toTopOf="@id/home_author_footer"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/layout_home_traffic" />
+            app:layout_constraintStart_toStartOf="parent" />
 
         <include
             android:id="@+id/home_author_footer"
@@ -425,4 +549,7 @@
             app:layout_constraintStart_toStartOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <include
+        layout="@layout/sumrax_bottom_nav" />
 </LinearLayout>

@@ -3,8 +3,10 @@ package com.v2ray.ang.ui
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewGroup.MarginLayoutParams
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import com.v2ray.ang.R
 import com.v2ray.ang.databinding.ItemSumraxHomeGroupBinding
@@ -61,6 +63,13 @@ class SumrakHomeConfigAdapter(
         private val binding: ItemSumraxHomeGroupBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(row: SumrakHomeRow.GroupHeader) {
+            binding.configGroupMain.setBackgroundResource(
+                if (row.expanded) {
+                    R.drawable.bg_sumrax_glass_panel_top
+                } else {
+                    R.drawable.bg_sumrax_glass_panel
+                },
+            )
             binding.configGroupName.text = row.title
             binding.configGroupDescription.text = row.subtitle
             binding.configGroupDescription.isVisible = row.subtitle.isNotBlank()
@@ -79,6 +88,10 @@ class SumrakHomeConfigAdapter(
             binding.configGroupMore.setOnClickListener {
                 callbacks.onMoreGroup(row.subscriptionId, it)
             }
+            val gap = (8 * binding.root.resources.displayMetrics.density).toInt()
+            binding.configGroupMain.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = if (row.expanded) 0 else gap
+            }
         }
     }
 
@@ -87,10 +100,18 @@ class SumrakHomeConfigAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(row: SumrakHomeRow.Server) {
             val context = binding.root.context
+            binding.itemPickerRoot.setBackgroundResource(
+                if (row.isLastInGroup) {
+                    R.drawable.bg_sumrax_glass_panel_bottom
+                } else {
+                    R.drawable.bg_sumrax_glass_panel_mid
+                },
+            )
             val guid = row.cache.guid
             val profile = row.cache.profile
             val selected = guid == MmkvManager.getSelectServer()
             binding.configActivated.isVisible = selected
+            binding.ivServerSelectedCheck.isVisible = selected
 
             val display = ServerDisplayName.fromProfile(profile.remarks, profile.server)
             val emoji = display.firstOrNull()?.code?.let { cp ->
@@ -128,6 +149,10 @@ class SumrakHomeConfigAdapter(
 
             binding.itemPickerRoot.setOnClickListener { callbacks.onSelectServer(guid) }
             binding.btnServerForward.isVisible = false
+            val gap = (8 * context.resources.displayMetrics.density).toInt()
+            binding.itemPickerRoot.updateLayoutParams<MarginLayoutParams> {
+                bottomMargin = if (row.isLastInGroup) gap else 0
+            }
         }
     }
 

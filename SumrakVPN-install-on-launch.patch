@@ -1,0 +1,127 @@
+diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AppUpdateRunner.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AppUpdateRunner.kt
+index 3953bd9..105882a 100644
+--- a/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AppUpdateRunner.kt
++++ b/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AppUpdateRunner.kt
+@@ -3,8 +3,7 @@ package com.v2ray.ang.handler
+ import android.app.PendingIntent
+ import android.content.Context
+ import android.content.Intent
+-import android.net.Uri
+-import android.os.Build
++import androidx.core.content.pm.PackageInfoCompat
+ import androidx.core.content.FileProvider
+ import com.v2ray.ang.AppConfig
+ import com.v2ray.ang.BuildConfig
+@@ -47,13 +46,6 @@ object AppUpdateRunner {
+     if (downloaded) {
+       MmkvManager.encodeSettings(AppConfig.PREF_LAST_APP_UPDATE_VERSION, result.latestVersion)
+       val apkFile = apkFileForVersion(context, result.latestVersion)
+-      if (SettingsManager.isAutoInstallAppUpdateEnabled()) {
+-        try {
+-          context.startActivity(buildInstallIntent(context, apkFile))
+-        } catch (e: Exception) {
+-          LogUtil.e(AppConfig.TAG, "Auto-install intent failed", e)
+-        }
+-      }
+       notifyInstallReady(context, result.latestVersion, apkFile)
+     } else {
+       notifyUpdateAvailable(context, result)
+@@ -66,6 +58,27 @@ object AppUpdateRunner {
+     )
+   }
+ 
++  // Accessed only from MainActivity on the main thread.
++  private var lastPromptedVersion: String? = null
++
++  fun claimLaunchPrompt(version: String): Boolean {
++    if (lastPromptedVersion == version) return false
++    lastPromptedVersion = version
++    return true
++  }
++
++  fun cachedUpgrade(context: Context, version: String): File? {
++    val apk = apkFileForVersion(context, version)
++    if (!apk.isFile || apk.length() == 0L) return null
++    val pm = context.packageManager
++    val archive = pm.getPackageArchiveInfo(apk.absolutePath, 0) ?: return null
++    if (archive.packageName != context.packageName) return null
++    val installed = pm.getPackageInfo(context.packageName, 0)
++    return apk.takeIf {
++      PackageInfoCompat.getLongVersionCode(archive) > PackageInfoCompat.getLongVersionCode(installed)
++    }
++  }
++
+   fun apkFileForVersion(context: Context, version: String): File {
+     val safe = version.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+     return File(context.cacheDir, "SumrakVPN-$safe.apk")
+diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/ui/MainActivity.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/ui/MainActivity.kt
+index 422b533..234faa4 100644
+--- a/V2rayNG/app/src/main/java/com/v2ray/ang/ui/MainActivity.kt
++++ b/V2rayNG/app/src/main/java/com/v2ray/ang/ui/MainActivity.kt
+@@ -24,6 +24,7 @@ import androidx.drawerlayout.widget.DrawerLayout
+ import androidx.core.content.ContextCompat
+ import androidx.core.view.GravityCompat
+ import androidx.core.view.isVisible
++import com.v2ray.ang.handler.AppUpdateRunner
+ import androidx.lifecycle.lifecycleScope
+ import androidx.recyclerview.widget.LinearLayoutManager
+ import com.google.android.material.dialog.MaterialAlertDialogBuilder
+@@ -1292,6 +1293,32 @@ class MainActivity : HelperBaseActivity() {
+         updateStatusDot(isRunning)
+     }
+ 
++    private var checkingCachedUpdate = false
++
++    override fun onWindowFocusChanged(hasFocus: Boolean) {
++        super.onWindowFocusChanged(hasFocus)
++        if (!hasFocus || checkingCachedUpdate || !SettingsManager.isAutoInstallAppUpdateEnabled()) return
++        val version = MmkvManager.decodeSettingsString(AppConfig.PREF_LAST_APP_UPDATE_VERSION)
++        if (version.isNullOrBlank()) return
++        checkingCachedUpdate = true
++        lifecycleScope.launch {
++            try {
++                val apk = withContext(Dispatchers.IO) {
++                    AppUpdateRunner.cachedUpgrade(this@MainActivity, version)
++                } ?: return@launch
++                if (!hasWindowFocus() || isFinishing || isDestroyed) return@launch
++                if (!AppUpdateRunner.claimLaunchPrompt(version)) return@launch
++                startActivity(AppUpdateRunner.buildInstallIntent(this@MainActivity, apk))
++            } catch (e: android.content.ActivityNotFoundException) {
++                LogUtil.w(AppConfig.TAG, "APK installer unavailable: ${e.message}")
++            } catch (e: SecurityException) {
++                LogUtil.w(AppConfig.TAG, "APK installer unavailable: ${e.message}")
++            } finally {
++                checkingCachedUpdate = false
++            }
++        }
++    }
++
+     override fun onResume() {
+         super.onResume()
+         refreshHomeHwid()
+diff --git a/V2rayNG/app/src/main/res/values-ru/strings.xml b/V2rayNG/app/src/main/res/values-ru/strings.xml
+index 33807a8..a4427c0 100644
+--- a/V2rayNG/app/src/main/res/values-ru/strings.xml
++++ b/V2rayNG/app/src/main/res/values-ru/strings.xml
+@@ -337,7 +337,7 @@
+     <string name="title_pref_auto_download_app_update">Автозагрузка обновлений</string>
+     <string name="summary_pref_auto_download_app_update">Скачивать новый APK в фоне и показывать уведомление для установки</string>
+     <string name="title_pref_auto_install_app_update">Автоустановка обновлений</string>
+-    <string name="summary_pref_auto_install_app_update">После загрузки открывать установщик (подтверждение на экране всё равно нужно)</string>
++    <string name="summary_pref_auto_install_app_update">При входе предлагать установить уже скачанное обновление</string>
+     <string name="notification_app_update_ready_title">Доступен Sumrak VPN %1$s</string>
+     <string name="notification_app_update_ready_body">Нажмите «Установить», чтобы обновить приложение</string>
+     <string name="notification_app_update_install">Установить</string>
+diff --git a/V2rayNG/app/src/main/res/values/strings.xml b/V2rayNG/app/src/main/res/values/strings.xml
+index 6beeca3..2c4491f 100644
+--- a/V2rayNG/app/src/main/res/values/strings.xml
++++ b/V2rayNG/app/src/main/res/values/strings.xml
+@@ -339,7 +339,7 @@
+     <string name="title_pref_auto_download_app_update">Auto-download updates</string>
+     <string name="summary_pref_auto_download_app_update">When a new APK is found, download it in the background and show an install notification</string>
+     <string name="title_pref_auto_install_app_update">Auto-install updates</string>
+-    <string name="summary_pref_auto_install_app_update">After download, open the system installer (you still confirm on screen)</string>
++    <string name="summary_pref_auto_install_app_update">On launch, offer to install an already downloaded update</string>
+     <string name="notification_app_update_ready_title">Sumrak VPN %1$s is ready</string>
+     <string name="notification_app_update_ready_body">Tap Install to update the app</string>
+     <string name="notification_app_update_install">Install</string>

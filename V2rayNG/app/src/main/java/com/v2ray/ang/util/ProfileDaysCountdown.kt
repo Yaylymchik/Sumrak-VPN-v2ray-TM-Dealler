@@ -1,10 +1,14 @@
 package com.v2ray.ang.util
 
+import android.content.Context
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.handler.MmkvManager
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 /**
@@ -89,6 +93,33 @@ object ProfileDaysCountdown {
             .atStartOfDay(zone)
             .toInstant()
             .toEpochMilli()
+    }
+
+    /** Rough calendar expiry from live remaining days (for UI hints). */
+    fun estimateExpiryDate(
+        remarks: String?,
+        subscriptionId: String? = null,
+        guid: String? = null,
+    ): LocalDate? {
+        val remaining = resolve(remarks, subscriptionId, guid) ?: return null
+        return LocalDate.now(ZoneId.systemDefault()).plusDays(remaining.toLong())
+    }
+
+    fun formatExpiryDate(date: LocalDate): String {
+        return date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+    }
+
+    fun groupDaysLabel(context: Context, subscriptionId: String): String? {
+        for (guid in MmkvManager.decodeServerList(subscriptionId)) {
+            val profile = MmkvManager.decodeServerConfig(guid) ?: continue
+            val days = resolve(profile.remarks, subscriptionId, guid) ?: continue
+            return when {
+                days < 0 -> context.getString(R.string.sumrax_subscription_expired)
+                days == 0 -> context.getString(R.string.sumrax_subscription_expires_today)
+                else -> context.getString(R.string.sumrax_group_days_left, days)
+            }
+        }
+        return null
     }
 
     private fun daysElapsed(fromEpochMs: Long, toEpochMs: Long): Int {

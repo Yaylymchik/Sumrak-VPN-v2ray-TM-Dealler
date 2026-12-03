@@ -49,6 +49,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isRunning by lazy { MutableLiveData<Boolean>() }
     val updateListAction by lazy { MutableLiveData<Int>() }
     val updateTestResultAction by lazy { MutableLiveData<String>() }
+    val connectionStartFailure by lazy { MutableLiveData<String?>() }
     private val tcpingTestScope by lazy { CoroutineScope(Dispatchers.IO) }
     private var pendingPingOnComplete: ((String) -> Unit)? = null
     private var pendingSinglePingGuid: String? = null
@@ -680,11 +681,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 AppConfig.MSG_STATE_START_FAILURE -> {
                     val errorMessage = intent.getStringExtra("content")
-                    if (!errorMessage.isNullOrBlank()) {
-                        getApplication<AngApplication>().toastError(errorMessage)
-                    } else {
-                        getApplication<AngApplication>().toastError(R.string.toast_services_failure)
-                    }
+                    val resolved = errorMessage?.takeIf { it.isNotBlank() }
+                        ?: getApplication<AngApplication>().getString(R.string.toast_services_failure)
+                    getApplication<AngApplication>().toastError(resolved)
+                    connectionStartFailure.value = resolved
                     isRunning.value = false
                 }
 

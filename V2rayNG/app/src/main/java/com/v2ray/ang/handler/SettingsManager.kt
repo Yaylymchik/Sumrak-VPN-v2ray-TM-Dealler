@@ -599,6 +599,21 @@ object SettingsManager {
         )
     }
 
+    fun isSmartFallbackEnabled(): Boolean {
+        return MmkvManager.decodeSettingsBool(AppConfig.PREF_SMART_FALLBACK_ENABLED, true)
+    }
+
+    fun setSmartFallbackEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_SMART_FALLBACK_ENABLED, enabled)
+    }
+
+    fun setVpnMode(enabled: Boolean) {
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_MODE,
+            if (enabled) AppConfig.VPN else AppConfig.PROXY_ONLY,
+        )
+    }
+
     fun getAutoConnectType(subscriptionId: String = ""): String {
         if (subscriptionId.isNotEmpty()) {
             val sub = MmkvManager.decodeSubscription(subscriptionId)

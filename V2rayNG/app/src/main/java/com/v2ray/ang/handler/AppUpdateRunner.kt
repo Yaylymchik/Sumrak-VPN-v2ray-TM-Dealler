@@ -3,9 +3,9 @@ package com.v2ray.ang.handler
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
@@ -17,6 +17,8 @@ import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.NotificationHelper
 import java.io.File
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 object AppUpdateRunner {
 
@@ -27,7 +29,13 @@ object AppUpdateRunner {
       val latestVersion: String = "",
   )
 
-  suspend fun checkAndMaybeDownload(context: Context): RunResult {
+  private val updateLock = Mutex()
+
+  suspend fun checkAndMaybeDownload(context: Context): RunResult = updateLock.withLock {
+    runUpdate(context)
+  }
+
+  private suspend fun runUpdate(context: Context): RunResult {
     if (!SettingsManager.isAutoCheckUpdateEnabled()) {
       return RunResult(checked = false)
     }
@@ -47,14 +55,11 @@ object AppUpdateRunner {
     if (downloaded) {
       MmkvManager.encodeSettings(AppConfig.PREF_LAST_APP_UPDATE_VERSION, result.latestVersion)
       val apkFile = apkFileForVersion(context, result.latestVersion)
-      if (SettingsManager.isAutoInstallAppUpdateEnabled()) {
-        try {
-          context.startActivity(buildInstallIntent(context, apkFile))
-        } catch (e: Exception) {
-          LogUtil.e(AppConfig.TAG, "Auto-install intent failed", e)
-        }
-      }
-      notifyInstallReady(context, result.latestVersion, apkFile)
+      val submitted = SettingsManager.isAutoInstallAppUpdateEnabled() &&
+          Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+          context.packageManager.canRequestPackageInstalls() &&
+          UpdateInstallResultReceiver.submit(context, apkFile, result.latestVersion)
+      if (!submitted) notifyInstallReady(context, result.latestVersion, apkFile)
     } else {
       notifyUpdateAvailable(context, result)
     }
@@ -64,6 +69,27 @@ object AppUpdateRunner {
         downloaded = downloaded,
         latestVersion = result.latestVersion,
     )
+  }
+
+  // Accessed only from MainActivity on the main thread.
+  private var lastPromptedVersion: String? = null
+
+  fun claimLaunchPrompt(version: String): Boolean {
+    if (lastPromptedVersion == version) return false
+    lastPromptedVersion = version
+    return true
+  }
+
+  fun cachedUpgrade(context: Context, version: String): File? {
+    val apk = apkFileForVersion(context, version)
+    if (!apk.isFile || apk.length() == 0L) return null
+    val pm = context.packageManager
+    val archive = pm.getPackageArchiveInfo(apk.absolutePath, 0) ?: return null
+    if (archive.packageName != context.packageName) return null
+    val installed = pm.getPackageInfo(context.packageName, 0)
+    return apk.takeIf {
+      PackageInfoCompat.getLongVersionCode(archive) > PackageInfoCompat.getLongVersionCode(installed)
+    }
   }
 
   fun apkFileForVersion(context: Context, version: String): File {
@@ -107,7 +133,7 @@ object AppUpdateRunner {
     )
   }
 
-  private fun notifyInstallReady(context: Context, version: String, apkFile: File) {
+  internal fun notifyInstallReady(context: Context, version: String, apkFile: File) {
     val installIntent = buildInstallIntent(context, apkFile)
     val pending = PendingIntent.getActivity(
         context,

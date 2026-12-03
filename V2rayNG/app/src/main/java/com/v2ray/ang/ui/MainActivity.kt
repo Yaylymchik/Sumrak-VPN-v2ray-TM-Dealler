@@ -5,10 +5,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.view.View
+import android.net.NetworkCapabilities
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
@@ -20,10 +23,12 @@ import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
+import androidx.constraintlayout.widget.ConstraintSet
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -45,7 +50,10 @@ import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.dto.entities.SubscriptionCache
+import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.AppUpdateRunner
+import com.v2ray.ang.handler.ConnectionOrchestrator
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MonthlyTrafficTracker
 import com.v2ray.ang.handler.SettingsChangeManager
@@ -56,14 +64,17 @@ import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.handler.TrafficStatsHelper
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.ProfileAutoSelector
+import com.v2ray.ang.util.ProfileDaysCountdown
 import com.v2ray.ang.util.ProfileRemarkParser
 import com.v2ray.ang.util.SumrakServerProtocol
 import com.v2ray.ang.util.HwidManager
 import com.v2ray.ang.util.NpvsImportHelper
 import com.v2ray.ang.util.ServerDisplayName
+import com.v2ray.ang.util.SubscriptionDisplayNames
 import com.v2ray.ang.util.ProfileSettingsApplier
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.util.encrypt.EncryptedCryptResolver
+import com.sumrax.app.redesign.VpnRedesignViewModel
 import com.v2ray.ang.viewmodel.MainViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -73,19 +84,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : HelperBaseActivity() {
-    private enum class ConnectionUiState {
+    internal enum class ConnectionUiState {
         DISCONNECTED, CONNECTING, CONNECTED, ERROR
     }
 
-    private val binding by lazy {
+    private enum class BottomTab { HOME, SERVERS, SETTINGS }
+
+    internal val binding by lazy {
         ActivityMainBinding.inflate(layoutInflater)
     }
 
     val mainViewModel: MainViewModel by viewModels()
+    internal val vpnRedesignViewModel: VpnRedesignViewModel by viewModels()
     private lateinit var groupPagerAdapter: GroupPagerAdapter
     private var tabMediator: TabLayoutMediator? = null
     private var speedometerJob: Job? = null
     private var subscriptionRenewHourlyJob: Job? = null
+    private var connectionStatusTickerJob: Job? = null
     private var pendingRenewSubscriptionId: String? = null
     private var navTrafficBinding: NavTrafficFooterBinding? = null
     private var lastQueryTime = 0L
@@ -93,23 +108,43 @@ class MainActivity : HelperBaseActivity() {
     private var sessionProxyUpBytes = 0L
     private var sessionDirectDownBytes = 0L
     private var sessionDirectUpBytes = 0L
-    private var connectionUiState = ConnectionUiState.DISCONNECTED
-    private var connectionErrorMessage: String? = null
+    internal var connectionUiState = ConnectionUiState.DISCONNECTED
+    internal var connectionErrorMessage: String? = null
+    private var lastHandshakeDelayMs: Long? = null
+    private var lastHandshakeIp: String? = null
+    private var watchDaysGuid: String? = null
+    private var watchDaysSubId: String? = null
+    private var watchDaysRemarks: String? = null
     private var isSmartScanning = false
     private var smartConnectGeneration = 0
     private var showingServerScreen = false
     private lateinit var homeServerAdapter: SumrakHomeConfigAdapter
     private var serversListHidden = false
     private var expandedSubscriptionIds: MutableSet<String> = mutableSetOf()
+    private val connectionOrchestrator by lazy { ConnectionOrchestrator(lifecycleScope) }
+    private var userWantsVpnConnected = false
+    private var pendingVpnConnectAction: (() -> Unit)? = null
+    private var smartConnectWaitJob: Job? = null
+    private val connectivityManager by lazy {
+        getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+    }
+    private var bottomTab = BottomTab.HOME
+    private var serversSearchQuery = ""
 
     private val homePanel get() = binding.jumpjumpHomeInclude
     private val homeAuthorFooter get() = homePanel.homeAuthorFooter
 
     private val requestVpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == RESULT_OK) {
-            startV2Ray()
+            pendingVpnConnectAction?.invoke() ?: startV2RayAfterPermission()
+            pendingVpnConnectAction = null
         } else {
-            connectionUiState = ConnectionUiState.DISCONNECTED
+            pendingVpnConnectAction = null
+            userWantsVpnConnected = false
+            connectionOrchestrator.cancelAll()
+            connectionOrchestrator.markConnectFinished()
+            connectionErrorMessage = getString(R.string.toast_permission_denied)
+            connectionUiState = ConnectionUiState.ERROR
             applyConnectionUi()
         }
     }
@@ -120,6 +155,17 @@ class MainActivity : HelperBaseActivity() {
         if (SettingsChangeManager.consumeSetupGroupTab()) {
             setupGroupTab()
         }
+    }
+    private val addSubscriptionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode != RESULT_OK) return@registerForActivityResult
+        MmkvManager.decodeSubscriptions().forEach { expandedSubscriptionIds.add(it.guid) }
+        saveExpandedSubscriptions()
+        mainViewModel.reloadServerList()
+        setupGroupTab()
+        refreshGroupTabTitles()
+        refreshPickerList()
+        refreshHomeSubscriptionCard()
+        setBottomTab(BottomTab.SERVERS)
     }
 
 
@@ -145,6 +191,7 @@ class MainActivity : HelperBaseActivity() {
 
         setupServerPicker()
         setupHomeControls()
+        setupComposeRedesignIfEnabled()
         setupFabBackgrounds()
         setupGroupTab()
         setupViewModel()
@@ -197,10 +244,13 @@ class MainActivity : HelperBaseActivity() {
         homePanel.toolbarMainSettings.setOnClickListener {
             requestActivityLauncher.launch(Intent(this, SettingsActivity::class.java))
         }
-        homePanel.toolbarMainAdd.setOnClickListener { showHomeAddMenu(it) }
+        homePanel.toolbarMainAdd.setOnClickListener {
+            addSubscriptionLauncher.launch(Intent(this, SumrakAddSubscriptionActivity::class.java))
+        }
         homePanel.connectionModeSwitch.isSmartMode = SettingsManager.isSmartConnectionMode()
         homePanel.connectionModeSwitch.onModeChanged = { smart ->
             SettingsManager.setConnectionMode(smart)
+            updateSmartPickedLabel()
             toast(
                 if (smart) getString(R.string.sumrax_smart_tap_hint)
                 else getString(R.string.sumrax_manual_tap_hint)
@@ -210,11 +260,22 @@ class MainActivity : HelperBaseActivity() {
             pendingRenewSubscriptionId?.takeIf { it.isNotBlank() }?.let { refreshSubscriptionGroup(it) }
         }
         homePanel.btnPower.setOnClickListener { handleFabAction() }
+        homePanel.tvConnectionRetry.setOnClickListener {
+            connectionErrorMessage = null
+            userWantsVpnConnected = true
+            beginServiceConnect()
+        }
         homePanel.btnAiHelper.setOnClickListener {
             toast(getString(R.string.sumrax_nav_ai_coming_soon))
         }
-        homePanel.btnClipboard.setOnClickListener { importClipboard() }
-        homePanel.btnQrCode.setOnClickListener { importQRcode() }
+        homePanel.btnAddSubscription.setOnClickListener {
+            addSubscriptionLauncher.launch(Intent(this, SumrakAddSubscriptionActivity::class.java))
+        }
+        homePanel.root.findViewById<View>(R.id.card_subscription_summary)?.setOnClickListener {
+            expandPrimarySubscriptionOnHome()
+        }
+        homePanel.btnClipboard.setOnClickListener { importClipboard(fromHome = true) }
+        homePanel.btnQrCode.setOnClickListener { importQRcode(fromHome = true) }
         homeAuthorFooter.tvHomeFooterPing.setOnClickListener { handleLayoutTestClick() }
         homePanel.tvHomeConnectionTest.setOnClickListener { handleLayoutTestClick() }
         homePanel.tvHideAll.setOnClickListener { toggleServersListHidden() }
@@ -254,6 +315,8 @@ class MainActivity : HelperBaseActivity() {
         refreshHomeHwid()
         refreshServerPickerBar()
         applyConnectionUi()
+        setupBottomNavigation()
+        applyBottomTabUi()
         showHomeScreen()
     }
 
@@ -333,12 +396,13 @@ class MainActivity : HelperBaseActivity() {
 
     private fun syncHomeLayout() {
         val hasServers = hasAnyHomeServers()
-        homePanel.emptyStateFooter.isVisible = !hasServers
-        homePanel.rlConfigGroups.isVisible = hasServers && !serversListHidden
-        homePanel.tvHideAll.isVisible = hasServers
+        val onServersTab = bottomTab == BottomTab.SERVERS
+        homePanel.emptyStateFooter.isVisible = !hasServers && bottomTab == BottomTab.HOME
+        homePanel.rlConfigGroups.isVisible = hasServers && onServersTab
+        homePanel.tvHideAll.isVisible = false
+        homePanel.root.findViewById<View>(R.id.panel_servers_top)?.isVisible = onServersTab
         if (!hasServers) {
             serversListHidden = false
-            homePanel.tvHideAll.text = getString(R.string.hide_everything)
         }
     }
 
@@ -368,8 +432,11 @@ class MainActivity : HelperBaseActivity() {
                 override fun onServerPingTap(guid: String) = showHomeServerPingDetails(guid)
             }
         )
-        homePanel.watchDaysRemaining.setOnClickListener {
-            MmkvManager.getSelectServer()?.takeIf { it.isNotBlank() }?.let(::showHomeServerPingDetails)
+        homePanel.watchDaysRemaining.setOnClickListener { showSubscriptionExpiryDialog() }
+        homePanel.layoutConnectionStatus.setOnClickListener {
+            if (connectionUiState == ConnectionUiState.CONNECTED) {
+                showConnectionDetailsDialog()
+            }
         }
         homePanel.rvConfigGroups.layoutManager = LinearLayoutManager(this)
         homePanel.rvConfigGroups.adapter = homeServerAdapter
@@ -377,8 +444,12 @@ class MainActivity : HelperBaseActivity() {
         refreshPickerList()
     }
 
-    private fun refreshPickerList() {
-        homeServerAdapter.submit(SumrakHomeListBuilder.build(expandedSubscriptionIds))
+    internal fun refreshPickerList() {
+        var rows = SumrakHomeListBuilder.build(expandedSubscriptionIds)
+        if (serversSearchQuery.isNotBlank()) {
+            rows = SumrakHomeListBuilder.filter(rows, serversSearchQuery)
+        }
+        homeServerAdapter.submit(rows)
         syncHomeLayout()
     }
 
@@ -426,6 +497,33 @@ class MainActivity : HelperBaseActivity() {
         refreshPickerList()
     }
 
+    /** After a subscription URL import: expand groups and refresh the home server list. */
+    private fun applyHomeUiAfterSubscriptionImport() {
+        MmkvManager.decodeSubscriptions().forEach { expandedSubscriptionIds.add(it.guid) }
+        saveExpandedSubscriptions()
+        mainViewModel.reloadServerList()
+        setupGroupTab()
+        refreshPickerList()
+        refreshServerPickerBar()
+        refreshGroupTabTitles()
+        refreshDaysRemaining()
+        SubscriptionUpdater.sync(forceReschedule = true)
+        val profiles = countHomeProfiles()
+        val newestSub = MmkvManager.decodeSubscriptions().maxByOrNull { it.subscription.addedTime }
+        if (profiles > 0 && newestSub != null) {
+            val groupName = SubscriptionDisplayNames.title(
+                this,
+                newestSub.guid,
+                newestSub.subscription.remarks,
+            )
+            toast(getString(R.string.sumrax_import_sub_result, groupName, profiles))
+        } else if (profiles > 0) {
+            toast(getString(R.string.title_update_config_count, profiles))
+        } else {
+            toastError(R.string.toast_failure)
+        }
+    }
+
     private fun refreshSubscriptionGroup(subscriptionId: String) {
         lifecycleScope.launch(Dispatchers.IO) {
             val sub = MmkvManager.decodeSubscriptions().find { it.guid == subscriptionId }
@@ -436,10 +534,24 @@ class MainActivity : HelperBaseActivity() {
                 refreshPickerList()
                 val msg = if (result.configCount > 0) {
                     getString(R.string.result_subscription_updated, result.configCount)
+                } else if (result.failureCount > 0) {
+                    val lastOk = sub.subscription.lastUpdated
+                    if (lastOk > 0) {
+                        getString(
+                            R.string.sumrax_sub_update_failed_last,
+                            Utils.formatTimestamp(lastOk, "dd.MM.yyyy HH:mm"),
+                        )
+                    } else {
+                        getString(R.string.title_update_subscription_no_subscription)
+                    }
                 } else {
                     getString(R.string.title_update_subscription_no_subscription)
                 }
-                setTestState(msg)
+                if (result.failureCount > 0) {
+                    toastError(msg)
+                } else {
+                    toast(msg)
+                }
             }
         }
     }
@@ -618,7 +730,7 @@ class MainActivity : HelperBaseActivity() {
         }
         refreshDaysRemaining()
         refreshServerPickerBar()
-        showHomeScreen()
+        refreshPickerList()
     }
 
     fun showHomeScreen() {
@@ -809,12 +921,32 @@ class MainActivity : HelperBaseActivity() {
             refreshServerPickerBar()
             refreshPickerList()
         }
+        mainViewModel.connectionStartFailure.observe(this) { message ->
+            if (message.isNullOrBlank()) return@observe
+            connectionOrchestrator.markConnectFinished()
+            connectionErrorMessage = message
+            connectionUiState = ConnectionUiState.ERROR
+            applyConnectionUi()
+            mainViewModel.connectionStartFailure.value = null
+        }
         mainViewModel.isRunning.observe(this) { isRunning ->
             if (isRunning) {
+                connectionOrchestrator.markConnectFinished()
+                userWantsVpnConnected = true
                 connectionUiState = ConnectionUiState.CONNECTED
                 connectionErrorMessage = null
-            } else if (connectionUiState == ConnectionUiState.CONNECTED) {
-                connectionUiState = ConnectionUiState.DISCONNECTED
+            } else when (connectionUiState) {
+                ConnectionUiState.CONNECTED -> {
+                    if (!userWantsVpnConnected) {
+                        connectionUiState = ConnectionUiState.DISCONNECTED
+                    }
+                }
+                ConnectionUiState.CONNECTING -> {
+                    if (connectionErrorMessage.isNullOrBlank() && !userWantsVpnConnected) {
+                        connectionUiState = ConnectionUiState.DISCONNECTED
+                    }
+                }
+                else -> Unit
             }
             applyConnectionUi()
             refreshDaysRemaining()
@@ -866,6 +998,223 @@ class MainActivity : HelperBaseActivity() {
             binding.tvDaysRemaining.text = ProfileRemarkParser.formatRemainingDays(this, days)
         }
         applySubscriptionRenewalUi(days, subscriptionId)
+        watchDaysGuid = guid
+        watchDaysSubId = subscriptionId
+        watchDaysRemarks = remarks
+        updateSmartPickedLabel()
+        refreshHomeSubscriptionCard()
+    }
+
+    private fun refreshHomeSubscriptionCard() {
+        val card = homePanel.root.findViewById<View>(R.id.card_subscription_summary) ?: return
+        val titleView = homePanel.root.findViewById<android.widget.TextView>(R.id.tv_sub_card_title)
+        val subtitleView = homePanel.root.findViewById<android.widget.TextView>(R.id.tv_sub_card_subtitle)
+        if (!hasAnyHomeServers()) {
+            card.isVisible = false
+            return
+        }
+        val subs = MmkvManager.decodeSubscriptions().filter { it.subscription.enabled }
+        val primary = subs.firstOrNull { it.subscription.url.isNotBlank() } ?: subs.firstOrNull()
+        if (primary == null) {
+            card.isVisible = false
+            return
+        }
+        card.isVisible = true
+        val displayTitle = SubscriptionDisplayNames.title(
+            this,
+            primary.guid,
+            primary.subscription.remarks,
+        ).ifBlank { getString(R.string.sumrax_home_my_subscription) }
+        titleView.text = displayTitle
+        val daysLine = ProfileDaysCountdown.groupDaysLabel(this, primary.guid)
+        subtitleView.text = when {
+            !daysLine.isNullOrBlank() -> daysLine
+            primary.subscription.lastUpdated > 0 ->
+                getString(
+                    R.string.sumrax_group_last_updated,
+                    Utils.formatTimestamp(primary.subscription.lastUpdated, "dd.MM.yyyy HH:mm"),
+                )
+            else -> getString(R.string.jumpjump_servers_title)
+        }
+    }
+
+    private fun expandPrimarySubscriptionOnHome() {
+        if (!hasAnyHomeServers()) {
+            addSubscriptionLauncher.launch(Intent(this, SumrakAddSubscriptionActivity::class.java))
+            return
+        }
+        val subs = MmkvManager.decodeSubscriptions().filter { it.subscription.enabled }
+        val primary = subs.firstOrNull { it.subscription.url.isNotBlank() } ?: subs.firstOrNull()
+        if (primary != null) {
+            expandedSubscriptionIds.add(primary.guid)
+            saveExpandedSubscriptions()
+        }
+        setBottomTab(BottomTab.SERVERS)
+        homePanel.rvConfigGroups.post {
+            homePanel.rvConfigGroups.smoothScrollToPosition(0)
+        }
+    }
+
+    private fun setupBottomNavigation() {
+        val navRoot = homePanel.root.findViewById<View>(R.id.sumrax_bottom_nav) ?: return
+        navRoot.findViewById<View>(R.id.nav_item_home)?.setOnClickListener { setBottomTab(BottomTab.HOME) }
+        navRoot.findViewById<View>(R.id.nav_item_servers)?.setOnClickListener { setBottomTab(BottomTab.SERVERS) }
+        navRoot.findViewById<View>(R.id.nav_item_settings)?.setOnClickListener {
+            requestActivityLauncher.launch(Intent(this, SettingsActivity::class.java))
+        }
+        homePanel.root.findViewById<View>(R.id.btn_servers_refresh)?.setOnClickListener {
+            handleUpdateSubscription()
+        }
+        homePanel.root.findViewById<android.widget.EditText>(R.id.et_servers_search)?.let { search ->
+            search.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    serversSearchQuery = s?.toString().orEmpty()
+                    refreshPickerList()
+                }
+                override fun afterTextChanged(s: android.text.Editable?) = Unit
+            })
+        }
+    }
+
+    private fun setBottomTab(tab: BottomTab) {
+        if (tab == BottomTab.SETTINGS) return
+        bottomTab = tab
+        applyBottomTabUi()
+    }
+
+    private fun applyBottomTabUi() {
+        val home = bottomTab == BottomTab.HOME
+        val servers = bottomTab == BottomTab.SERVERS
+        val accent = ContextCompat.getColor(this, R.color.sumrax_accent)
+        val muted = ContextCompat.getColor(this, R.color.sumrax_ui_home_muted)
+        val navRoot = homePanel.root.findViewById<View>(R.id.sumrax_bottom_nav)
+        navRoot?.findViewById<android.widget.TextView>(R.id.nav_label_home)?.setTextColor(
+            if (home) accent else muted
+        )
+        navRoot?.findViewById<android.widget.TextView>(R.id.nav_label_servers)?.setTextColor(
+            if (servers) accent else muted
+        )
+        navRoot?.findViewById<android.widget.TextView>(R.id.nav_label_settings)?.setTextColor(muted)
+        navRoot?.findViewById<android.widget.ImageView>(R.id.nav_icon_home)?.let {
+            ImageViewCompat.setImageTintList(it, android.content.res.ColorStateList.valueOf(if (home) accent else muted))
+        }
+        navRoot?.findViewById<android.widget.ImageView>(R.id.nav_icon_servers)?.let {
+            ImageViewCompat.setImageTintList(it, android.content.res.ColorStateList.valueOf(if (servers) accent else muted))
+        }
+        navRoot?.findViewById<android.widget.ImageView>(R.id.nav_icon_settings)?.let {
+            ImageViewCompat.setImageTintList(it, android.content.res.ColorStateList.valueOf(muted))
+        }
+        navRoot?.findViewById<View>(R.id.nav_indicator_home)?.isVisible = home
+        navRoot?.findViewById<View>(R.id.nav_indicator_servers)?.isVisible = servers
+        navRoot?.findViewById<View>(R.id.nav_indicator_settings)?.isVisible = false
+
+        with(homePanel) {
+            toolbar.isVisible = home
+            toolbarMainTitle.isVisible = home
+            connectionModeContainer.isVisible = home
+            btnPower.isVisible = home
+            layoutConnectionStatus.isVisible = home
+            homePanel.root.findViewById<View>(R.id.card_subscription_summary)?.isVisible =
+                home && hasAnyHomeServers()
+            homeAuthorFooter.root.isVisible = home
+            if (home) {
+                refreshDaysRemaining()
+            } else {
+                watchDaysRemaining.isVisible = false
+                tvSmartPickedServer.isVisible = false
+                tvHomeSpeedCompact.isVisible = false
+            }
+        }
+
+        val marginPx = resources.getDimensionPixelSize(R.dimen.padding_spacing_dp8)
+        val set = ConstraintSet()
+        set.clone(homePanel.layoutMain)
+        if (home) {
+            set.connect(R.id.rl_config_groups, ConstraintSet.TOP, R.id.barrier_below_power, ConstraintSet.BOTTOM, marginPx)
+        } else {
+            set.connect(R.id.rl_config_groups, ConstraintSet.TOP, R.id.panel_servers_top, ConstraintSet.BOTTOM, marginPx)
+        }
+        set.applyTo(homePanel.layoutMain)
+        syncHomeLayout()
+        refreshPickerList()
+    }
+
+    private fun updateSmartPickedLabel() {
+        val smart = SettingsManager.isSmartConnectionMode()
+        if (!smart) {
+            homePanel.tvSmartPickedServer.isVisible = false
+            return
+        }
+        val name = resolveSelectedServerDisplayName()
+        if (name == getString(R.string.sumrax_no_server_selected)) {
+            homePanel.tvSmartPickedServer.isVisible = false
+            return
+        }
+        homePanel.tvSmartPickedServer.text = getString(R.string.sumrax_smart_picked_server, name)
+        homePanel.tvSmartPickedServer.isVisible = true
+    }
+
+    private fun showSubscriptionExpiryDialog() {
+        val remarks = watchDaysRemarks ?: return
+        val days = ProfileDaysCountdown.resolve(remarks, watchDaysSubId, watchDaysGuid) ?: return
+        val expiry = ProfileDaysCountdown.estimateExpiryDate(remarks, watchDaysSubId, watchDaysGuid)
+        val message = buildString {
+            append(getString(R.string.profile_days_remaining, days))
+            expiry?.let {
+                append("\n")
+                append(
+                    getString(
+                        R.string.sumrax_subscription_expires_on,
+                        ProfileDaysCountdown.formatExpiryDate(it),
+                    ),
+                )
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.sumrax_subscription_expires_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun showConnectionDetailsDialog() {
+        val server = resolveSelectedServerDisplayName()
+        val message = buildString {
+            appendLine(server)
+            lastHandshakeDelayMs?.takeIf { it > 0L }?.let {
+                appendLine(getString(R.string.sumrax_connection_details_handshake, it))
+            }
+            lastHandshakeIp?.takeIf { it.isNotBlank() }?.let {
+                appendLine(getString(R.string.sumrax_connection_details_ip, it))
+            }
+            val startMs = MmkvManager.decodeSettingsLong(AppConfig.PREF_VPN_SESSION_START_MS, 0L)
+            if (startMs > 0L) {
+                appendLine(getString(R.string.sumrax_session_duration_format, formatVpnSessionDuration(startMs)))
+            }
+        }.trimEnd()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.sumrax_connection_details_title)
+            .setMessage(message.ifBlank { server })
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun captureHandshakeFromTestResult(content: String?) {
+        if (content.isNullOrBlank()) return
+        val lines = content.lines().filter { it.isNotBlank() }
+        val first = lines.firstOrNull().orEmpty()
+        val msRegex = Regex("(\\d+)\\s*мс|(\\d+)\\s*ms", RegexOption.IGNORE_CASE)
+        msRegex.find(first)?.let { match ->
+            val ms = match.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.toLongOrNull()
+            if (ms != null) lastHandshakeDelayMs = ms
+        }
+        val ipLine = lines.getOrNull(1)?.trim().orEmpty()
+        if (ipLine.matches(Regex("""\\d{1,3}(\\.\\d{1,3}){3}"""))) {
+            lastHandshakeIp = ipLine
+        } else if (ipLine.isNotBlank() && !ipLine.contains("мс", true) && !ipLine.contains("ms", true)) {
+            lastHandshakeIp = ipLine
+        }
     }
 
     private fun applySubscriptionRenewalUi(days: Int?, subscriptionId: String?) {
@@ -1080,17 +1429,27 @@ class MainActivity : HelperBaseActivity() {
         }
     }
 
-    private fun handleFabAction() {
-        if (isSmartScanning || connectionUiState == ConnectionUiState.CONNECTING) {
-            cancelSmartOrConnecting()
+    internal fun handleFabAction() {
+        if (mainViewModel.isRunning.value == true ||
+            isSmartScanning ||
+            connectionUiState == ConnectionUiState.CONNECTING
+        ) {
+            userWantsVpnConnected = false
+            cancelAllConnectionWork()
+            connectionUiState = ConnectionUiState.DISCONNECTED
+            connectionErrorMessage = null
+            applyConnectionUi()
             return
         }
 
-        if (mainViewModel.isRunning.value == true) {
-            CoreServiceManager.stopVService(this)
+        if (!hasActiveNetwork()) {
+            connectionErrorMessage = getString(R.string.sumrax_connection_failed)
+            connectionUiState = ConnectionUiState.ERROR
+            applyConnectionUi()
             return
         }
 
+        userWantsVpnConnected = true
         connectionErrorMessage = null
         if (SettingsManager.isSmartConnectionMode()) {
             when (SettingsManager.getAutoConnectType(mainViewModel.subscriptionId)) {
@@ -1098,6 +1457,7 @@ class MainActivity : HelperBaseActivity() {
                 AppConfig.AUTO_CONNECT_RANDOM -> {
                     val picked = ProfileAutoSelector.applyRandomSelection(mainViewModel.subscriptionId)
                     if (picked == null) {
+                        userWantsVpnConnected = false
                         connectionErrorMessage = getString(R.string.sumrax_smart_no_servers)
                         connectionUiState = ConnectionUiState.ERROR
                         applyConnectionUi()
@@ -1114,11 +1474,21 @@ class MainActivity : HelperBaseActivity() {
         }
     }
 
-    private fun cancelSmartOrConnecting() {
+    private fun cancelAllConnectionWork() {
         smartConnectGeneration++
+        connectionOrchestrator.cancelAll()
+        smartConnectWaitJob?.cancel()
+        smartConnectWaitJob = null
         isSmartScanning = false
         mainViewModel.cancelAllPingTests()
-        CoreServiceManager.stopVService(this)
+        if (mainViewModel.isRunning.value == true) {
+            CoreServiceManager.stopVService(this)
+        }
+    }
+
+    private fun cancelSmartOrConnecting() {
+        userWantsVpnConnected = false
+        cancelAllConnectionWork()
         connectionUiState = ConnectionUiState.DISCONNECTED
         connectionErrorMessage = null
         applyConnectionUi()
@@ -1126,6 +1496,7 @@ class MainActivity : HelperBaseActivity() {
 
     private fun startSmartConnect() {
         if (mainViewModel.serversCache.isEmpty()) {
+            userWantsVpnConnected = false
             connectionErrorMessage = getString(R.string.sumrax_no_server_selected)
             connectionUiState = ConnectionUiState.ERROR
             applyConnectionUi()
@@ -1146,14 +1517,22 @@ class MainActivity : HelperBaseActivity() {
                 if (generation != smartConnectGeneration) return@testAllPingWithSort
                 isSmartScanning = false
 
-                if (message == MainViewModel.PING_CANCELLED) {
+                if (message == MainViewModel.PING_CANCELLED || !userWantsVpnConnected) {
                     connectionUiState = ConnectionUiState.DISCONNECTED
                     applyConnectionUi()
                     return@testAllPingWithSort
                 }
 
-                val best = ProfileAutoSelector.applyBestReachableSelection(mainViewModel.subscriptionId)
-                if (best == null) {
+                if (!hasActiveNetwork()) {
+                    userWantsVpnConnected = false
+                    connectionErrorMessage = getString(R.string.sumrax_connection_failed)
+                    connectionUiState = ConnectionUiState.ERROR
+                    applyConnectionUi()
+                    return@testAllPingWithSort
+                }
+
+                if (ProfileAutoSelector.rankedReachableProfiles(mainViewModel.subscriptionId).isEmpty()) {
+                    userWantsVpnConnected = false
                     connectionErrorMessage = getString(R.string.sumrax_smart_no_servers)
                     connectionUiState = ConnectionUiState.ERROR
                     applyConnectionUi()
@@ -1161,13 +1540,128 @@ class MainActivity : HelperBaseActivity() {
                     return@testAllPingWithSort
                 }
 
-                refreshServerPickerBar()
-                beginServiceConnect()
-            }
+                if (SettingsManager.isVpnMode()) {
+                    val intent = VpnService.prepare(this)
+                    if (intent != null) {
+                        pendingVpnConnectAction = { runSmartConnectAttemptsAfterPing() }
+                        requestVpnPermission.launch(intent)
+                        return@testAllPingWithSort
+                    }
+                }
+                runSmartConnectAttemptsAfterPing()
+            },
         )
     }
 
+    private fun runSmartConnectAttemptsAfterPing() {
+        if (!userWantsVpnConnected) return
+        connectionUiState = ConnectionUiState.CONNECTING
+        applyConnectionUi()
+        connectionOrchestrator.runSmartConnectAttempts(
+            subscriptionId = mainViewModel.subscriptionId,
+            tryServer = { candidate, _ ->
+                attemptConnectToGuid(candidate.guid)
+            },
+            onProgress = { candidate, _ ->
+                MmkvManager.setSelectServer(candidate.guid)
+                refreshServerPickerBar()
+                updateSmartPickedLabel()
+            },
+            onDone = { winner ->
+                smartConnectWaitJob?.cancel()
+                smartConnectWaitJob = null
+                if (!userWantsVpnConnected) {
+                    connectionUiState = ConnectionUiState.DISCONNECTED
+                    applyConnectionUi()
+                    return@runSmartConnectAttempts
+                }
+                if (winner != null) {
+                    refreshServerPickerBar()
+                    return@runSmartConnectAttempts
+                }
+                userWantsVpnConnected = false
+                connectionErrorMessage = getString(R.string.sumrax_connection_failed)
+                connectionUiState = ConnectionUiState.ERROR
+                applyConnectionUi()
+                toastError(R.string.sumrax_connection_failed)
+            },
+            onFatal = { reason ->
+                smartConnectWaitJob?.cancel()
+                smartConnectWaitJob = null
+                when (reason) {
+                    ConnectionOrchestrator.SmartAbortReason.CANCELLED -> {
+                        connectionUiState = ConnectionUiState.DISCONNECTED
+                    }
+                    ConnectionOrchestrator.SmartAbortReason.TIMEOUT -> {
+                        userWantsVpnConnected = false
+                        connectionErrorMessage = getString(R.string.sumrax_connection_failed)
+                        connectionUiState = ConnectionUiState.ERROR
+                    }
+                    ConnectionOrchestrator.SmartAbortReason.NO_NETWORK -> {
+                        userWantsVpnConnected = false
+                        connectionErrorMessage = getString(R.string.sumrax_connection_failed)
+                        connectionUiState = ConnectionUiState.ERROR
+                    }
+                    ConnectionOrchestrator.SmartAbortReason.VPN_PERMISSION_DENIED -> {
+                        userWantsVpnConnected = false
+                        connectionErrorMessage = getString(R.string.toast_permission_denied)
+                        connectionUiState = ConnectionUiState.ERROR
+                    }
+                }
+                applyConnectionUi()
+            },
+        )
+    }
+
+    private suspend fun attemptConnectToGuid(guid: String): Boolean {
+        if (!userWantsVpnConnected) return false
+        val generation = connectionOrchestrator.currentGeneration()
+        withContext(Dispatchers.Main) {
+            MmkvManager.setSelectServer(guid)
+            ProfileSettingsApplier.applyForCurrentSelection()
+            connectionErrorMessage = null
+            connectionUiState = ConnectionUiState.CONNECTING
+            applyConnectionUi()
+            connectionOrchestrator.markConnectStarted()
+            startV2Ray()
+        }
+        val deadline = SystemClock.elapsedRealtime() + AppConfig.SMART_CONNECT_ATTEMPT_WAIT_MS
+        while (generation == connectionOrchestrator.currentGeneration()) {
+            if (!userWantsVpnConnected) {
+                withContext(Dispatchers.Main) {
+                    CoreServiceManager.stopVService(this@MainActivity)
+                }
+                connectionOrchestrator.markConnectFinished()
+                return false
+            }
+            if (mainViewModel.isRunning.value == true) {
+                connectionOrchestrator.markConnectFinished()
+                return true
+            }
+            if (connectionUiState == ConnectionUiState.ERROR) {
+                withContext(Dispatchers.Main) {
+                    CoreServiceManager.stopVService(this@MainActivity)
+                }
+                connectionOrchestrator.markConnectFinished()
+                return false
+            }
+            if (SystemClock.elapsedRealtime() > deadline) {
+                withContext(Dispatchers.Main) {
+                    CoreServiceManager.stopVService(this@MainActivity)
+                }
+                connectionOrchestrator.markConnectFinished()
+                return false
+            }
+            delay(250)
+        }
+        return false
+    }
+
     private fun beginServiceConnect() {
+        if (!connectionOrchestrator.beginConnectIfIdle { doBeginServiceConnect() }) return
+    }
+
+    private fun doBeginServiceConnect() {
         connectionErrorMessage = null
         connectionUiState = ConnectionUiState.CONNECTING
         applyConnectionUi()
@@ -1176,13 +1670,29 @@ class MainActivity : HelperBaseActivity() {
         if (SettingsManager.isVpnMode()) {
             val intent = VpnService.prepare(this)
             if (intent == null) {
-                startV2Ray()
+                startV2RayAfterPermission()
             } else {
+                connectionOrchestrator.markConnectFinished()
+                pendingVpnConnectAction = {
+                    connectionOrchestrator.beginConnectIfIdle { doBeginServiceConnectVpnGranted() }
+                }
                 requestVpnPermission.launch(intent)
             }
         } else {
-            startV2Ray()
+            startV2RayAfterPermission()
         }
+    }
+
+    private fun doBeginServiceConnectVpnGranted() {
+        connectionErrorMessage = null
+        connectionUiState = ConnectionUiState.CONNECTING
+        applyConnectionUi()
+        ProfileSettingsApplier.applyForCurrentSelection()
+        startV2RayAfterPermission()
+    }
+
+    private fun startV2RayAfterPermission() {
+        startV2Ray()
     }
 
     private fun handleLayoutTestClick() {
@@ -1197,6 +1707,8 @@ class MainActivity : HelperBaseActivity() {
     private fun startV2Ray() {
         ProfileSettingsApplier.applyForCurrentSelection()
         if (MmkvManager.getSelectServer().isNullOrEmpty()) {
+            connectionOrchestrator.markConnectFinished()
+            userWantsVpnConnected = false
             connectionErrorMessage = getString(R.string.title_file_chooser)
             connectionUiState = ConnectionUiState.ERROR
             applyConnectionUi()
@@ -1224,6 +1736,13 @@ class MainActivity : HelperBaseActivity() {
             return
         }
         val lines = content.lines().filter { it.isNotBlank() }
+        if (connectionUiState == ConnectionUiState.CONNECTED) {
+            captureHandshakeFromTestResult(content)
+            applyHomeFooterPingStatus(null, null)
+            homePanel.tvHomeConnectionTest.isVisible = false
+            homePanel.tvHomeConnectionIp.isVisible = false
+            return
+        }
         applyHomeFooterPingStatus(lines.firstOrNull(), lines.getOrNull(1))
 
         homePanel.layoutHomeTraffic.isVisible = false
@@ -1268,19 +1787,129 @@ class MainActivity : HelperBaseActivity() {
         )
     }
 
+    private fun syncConnectionUiFromService() {
+        if (mainViewModel.isRunning.value != true) return
+        if (connectionUiState == ConnectionUiState.CONNECTING) {
+            return
+        }
+        connectionUiState = ConnectionUiState.CONNECTED
+        connectionErrorMessage = null
+        if (MmkvManager.decodeSettingsLong(AppConfig.PREF_VPN_SESSION_START_MS, 0L) == 0L) {
+            MmkvManager.encodeSettings(AppConfig.PREF_VPN_SESSION_START_MS, System.currentTimeMillis())
+        }
+    }
+
+    private fun formatVpnSessionDuration(sessionStartMs: Long): String {
+        val elapsedSec = ((System.currentTimeMillis() - sessionStartMs).coerceAtLeast(0)) / 1000
+        val hours = elapsedSec / 3600
+        val minutes = (elapsedSec % 3600) / 60
+        val seconds = elapsedSec % 60
+        return if (hours > 0) {
+            String.format("%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format("%02d:%02d", minutes, seconds)
+        }
+    }
+
+    private fun resolveSelectedServerDisplayName(): String {
+        val guid = MmkvManager.getSelectServer().orEmpty()
+        val profile = guid.takeIf { it.isNotBlank() }?.let { MmkvManager.decodeServerConfig(it) }
+        if (profile != null) {
+            return ServerDisplayName.fromProfile(profile.remarks, profile.server)
+        }
+        val running = CoreServiceManager.getRunningServerName()
+        if (running.isNotBlank()) return running
+        return getString(R.string.sumrax_no_server_selected)
+    }
+
+    private fun updateConnectedStatusLabels() {
+        val accent = ContextCompat.getColor(this, R.color.sumrax_accent)
+        val connectedRes = if (SettingsManager.isVpnMode()) {
+            R.string.sumrax_vpn_connected
+        } else {
+            R.string.sumrax_proxy_connected
+        }
+        homePanel.tvConnectionStatusPrimary.text = getString(connectedRes)
+        homePanel.tvConnectionStatusPrimary.setTextColor(accent)
+        val serverLine = resolveSelectedServerDisplayName()
+        val startMs = MmkvManager.decodeSettingsLong(AppConfig.PREF_VPN_SESSION_START_MS, 0L)
+        val duration = if (startMs > 0L) formatVpnSessionDuration(startMs) else "00:00"
+        homePanel.tvConnectionStatusSecondary.text = getString(
+            R.string.sumrax_connected_server_line,
+            serverLine,
+            duration,
+        )
+        homePanel.tvConnectionStatusSecondary.isVisible = true
+        updateSmartPickedLabel()
+    }
+
+    private fun startConnectionStatusTicker() {
+        if (connectionStatusTickerJob?.isActive == true) return
+        connectionStatusTickerJob = lifecycleScope.launch {
+            while (isActive) {
+                if (connectionUiState == ConnectionUiState.CONNECTED) {
+                    updateConnectedStatusLabels()
+                }
+                delay(1000L)
+            }
+        }
+    }
+
+    private fun stopConnectionStatusTicker() {
+        connectionStatusTickerJob?.cancel()
+        connectionStatusTickerJob = null
+    }
+
     private fun applyConnectionUi() {
+        syncConnectionUiFromService()
         val isRunning = connectionUiState == ConnectionUiState.CONNECTED
-        val isConnecting = connectionUiState == ConnectionUiState.CONNECTING
 
         homePanel.btnPower.powerState = when (connectionUiState) {
             ConnectionUiState.CONNECTED -> SumrakPowerButtonView.PowerState.CONNECTED
             ConnectionUiState.CONNECTING -> SumrakPowerButtonView.PowerState.CONNECTING
-            ConnectionUiState.ERROR, ConnectionUiState.DISCONNECTED -> SumrakPowerButtonView.PowerState.IDLE
+            ConnectionUiState.ERROR -> SumrakPowerButtonView.PowerState.ERROR
+            ConnectionUiState.DISCONNECTED -> SumrakPowerButtonView.PowerState.IDLE
         }
 
-        val error = connectionErrorMessage
-        homePanel.tvConnectionError.isVisible = !error.isNullOrBlank() && connectionUiState == ConnectionUiState.ERROR
-        homePanel.tvConnectionError.text = error.orEmpty()
+        when (connectionUiState) {
+            ConnectionUiState.DISCONNECTED -> {
+                homePanel.tvConnectionStatusPrimary.text = getString(R.string.jumpjump_btn_connect)
+                homePanel.tvConnectionStatusPrimary.setTextColor(
+                    ContextCompat.getColor(this, R.color.sumrax_ui_text_primary),
+                )
+                homePanel.tvConnectionStatusSecondary.isVisible = false
+                homePanel.tvConnectionError.isVisible = false
+                homePanel.tvConnectionRetry.isVisible = false
+                stopConnectionStatusTicker()
+            }
+            ConnectionUiState.CONNECTING -> {
+                homePanel.tvConnectionStatusPrimary.text = getString(R.string.sumrax_connecting)
+                homePanel.tvConnectionStatusPrimary.setTextColor(
+                    ContextCompat.getColor(this, R.color.sumrax_ui_text_primary),
+                )
+                homePanel.tvConnectionStatusSecondary.isVisible = false
+                homePanel.tvConnectionError.isVisible = false
+                homePanel.tvConnectionRetry.isVisible = false
+            }
+            ConnectionUiState.CONNECTED -> {
+                updateConnectedStatusLabels()
+                homePanel.tvConnectionError.isVisible = false
+                homePanel.tvConnectionRetry.isVisible = false
+                startConnectionStatusTicker()
+            }
+            ConnectionUiState.ERROR -> {
+                homePanel.tvConnectionStatusPrimary.text = getString(R.string.jumpjump_btn_connect)
+                homePanel.tvConnectionStatusPrimary.setTextColor(
+                    ContextCompat.getColor(this, R.color.sumrax_ui_text_primary),
+                )
+                homePanel.tvConnectionStatusSecondary.isVisible = false
+                val error = connectionErrorMessage
+                homePanel.tvConnectionError.isVisible = !error.isNullOrBlank()
+                homePanel.tvConnectionError.text = error.orEmpty()
+                homePanel.tvConnectionRetry.isVisible = true
+                stopConnectionStatusTicker()
+            }
+        }
 
         if (!isRunning) {
             homePanel.layoutHomeTraffic.isVisible = false
@@ -1290,6 +1919,33 @@ class MainActivity : HelperBaseActivity() {
         }
 
         updateStatusDot(isRunning)
+        syncVpnRedesignOverlay()
+    }
+
+    private var checkingCachedUpdate = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || checkingCachedUpdate || !SettingsManager.isAutoInstallAppUpdateEnabled()) return
+        val version = MmkvManager.decodeSettingsString(AppConfig.PREF_LAST_APP_UPDATE_VERSION)
+        if (version.isNullOrBlank()) return
+        checkingCachedUpdate = true
+        lifecycleScope.launch {
+            try {
+                val apk = withContext(Dispatchers.IO) {
+                    AppUpdateRunner.cachedUpgrade(this@MainActivity, version)
+                } ?: return@launch
+                if (!hasWindowFocus() || isFinishing || isDestroyed) return@launch
+                if (!AppUpdateRunner.claimLaunchPrompt(version)) return@launch
+                startActivity(AppUpdateRunner.buildInstallIntent(this@MainActivity, apk))
+            } catch (e: android.content.ActivityNotFoundException) {
+                LogUtil.w(AppConfig.TAG, "APK installer unavailable: ${e.message}")
+            } catch (e: SecurityException) {
+                LogUtil.w(AppConfig.TAG, "APK installer unavailable: ${e.message}")
+            } finally {
+                checkingCachedUpdate = false
+            }
+        }
     }
 
     override fun onResume() {
@@ -1299,12 +1955,21 @@ class MainActivity : HelperBaseActivity() {
         refreshDaysRemaining()
         refreshPickerList()
         updateNavModeBadge()
+        syncConnectionUiFromService()
         applyConnectionUi()
+        applyBottomTabUi()
     }
 
     override fun onPause() {
+        stopConnectionStatusTicker()
         stopSubscriptionRenewHourlyLoop()
         super.onPause()
+    }
+
+    private fun hasActiveNetwork(): Boolean {
+        val network = connectivityManager.activeNetwork ?: return false
+        val caps = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -1472,10 +2137,10 @@ class MainActivity : HelperBaseActivity() {
     /**
      * import config from qrcode
      */
-    private fun importQRcode(): Boolean {
+    private fun importQRcode(fromHome: Boolean = false): Boolean {
         launchQRCodeScanner { scanResult ->
             if (scanResult != null) {
-                importBatchConfig(scanResult)
+                importBatchConfig(scanResult, fromHome)
             }
         }
         return true
@@ -1484,11 +2149,10 @@ class MainActivity : HelperBaseActivity() {
     /**
      * import config from clipboard
      */
-    private fun importClipboard()
-            : Boolean {
+    private fun importClipboard(fromHome: Boolean = false): Boolean {
         try {
             val clipboard = Utils.getClipboard(this)
-            importBatchConfig(clipboard)
+            importBatchConfig(clipboard, fromHome)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to import config from clipboard", e)
             return false
@@ -1496,12 +2160,31 @@ class MainActivity : HelperBaseActivity() {
         return true
     }
 
-    private fun importBatchConfig(server: String?) {
+    private fun importTargetSubscriptionId(fromHome: Boolean): String {
+        return if (fromHome) AppConfig.DEFAULT_SUBSCRIPTION_ID else mainViewModel.subscriptionId
+    }
+
+    private fun applyHomeUiAfterProfileImportToDefault() {
+        if (MmkvManager.decodeSubscription(AppConfig.DEFAULT_SUBSCRIPTION_ID) == null) {
+            MmkvManager.encodeSubscription(
+                AppConfig.DEFAULT_SUBSCRIPTION_ID,
+                SubscriptionItem(remarks = "Default"),
+            )
+            setupGroupTab()
+        }
+        expandedSubscriptionIds.add(AppConfig.DEFAULT_SUBSCRIPTION_ID)
+        saveExpandedSubscriptions()
+        refreshPickerList()
+        refreshServerPickerBar()
+    }
+
+    private fun importBatchConfig(server: String?, fromHome: Boolean = false) {
         showLoading()
+        val subId = importTargetSubscriptionId(fromHome)
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val (count, countSub) = AngConfigManager.importBatchConfig(server, mainViewModel.subscriptionId, true)
+                val (count, countSub) = AngConfigManager.importBatchConfig(server, subId, true)
                 delay(500L)
                 withContext(Dispatchers.Main) {
                     when {
@@ -1509,9 +2192,11 @@ class MainActivity : HelperBaseActivity() {
                             toast(getString(R.string.title_import_config_count, count))
                             mainViewModel.reloadServerList()
                             refreshGroupTabTitles()
+                            refreshPickerList()
+                            if (fromHome) applyHomeUiAfterProfileImportToDefault()
                         }
 
-                        countSub > 0 -> setupGroupTab()
+                        countSub > 0 -> applyHomeUiAfterSubscriptionImport()
                         EncryptedCryptResolver.isEncryptedDeeplink(server?.let { EncryptedCryptResolver.canonicalize(it) }) ->
                             toastError(R.string.toast_encrypted_import_failed)
                         server != null && NpvsImportHelper.isLikelyEncryptedNpvsEnvelope(server) ->

@@ -15,7 +15,8 @@
   <color name="sumrax_ui_chip_on_main">@color/sumrax_glass_fill</color>
   <color name="sumrax_ui_accent">@color/sumrax_accent</color>
   <color name="sumrax_ui_power_ring_idle">@color/sumrax_accent</color>
-  <color name="sumrax_ui_power_fill_idle">@color/sumrax_surface</color>
+  <color name="sumrax_ui_power_fill_idle">@color/sumrax_glass_button_fill</color>
   <color name="sumrax_ui_ping_ok">@color/sumrax_success</color>
   <color name="sumrax_ui_settings_red">@color/sumrax_error</color>
+  <color name="sumrax_ui_home_muted">@color/sumrax_home_muted_label</color>
 </resources>

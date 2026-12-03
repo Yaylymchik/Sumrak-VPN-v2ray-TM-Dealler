@@ -137,6 +137,7 @@ object SubscriptionUpdater {
                 try {
                     AngConfigManager.updateConfigViaSub(cache)
                 } catch (e: Exception) {
+                    AngConfigManager.markSubscriptionUpdateOutcome(cache.guid, false)
                     LogUtil.e(AppConfig.TAG, "SubscriptionUpdater failed: ${cache.subscription.remarks}", e)
                 }
             }
@@ -160,7 +161,12 @@ object SubscriptionUpdater {
                 applicationContext.getString(R.string.title_pref_auto_update_subscription),
                 "Updating ${subItem.remarks}"
             )
-            AngConfigManager.updateConfigViaSub(SubscriptionCache(subId, subItem))
+            try {
+                AngConfigManager.updateConfigViaSub(SubscriptionCache(subId, subItem))
+            } catch (e: Exception) {
+                AngConfigManager.markSubscriptionUpdateOutcome(subId, false)
+                LogUtil.e(AppConfig.TAG, "SubscriptionUpdater failed: ${subItem.remarks}", e)
+            }
             NotificationHelper.cancel(NotificationChannelType.SUBSCRIPTION_UPDATE, applicationContext)
             return Result.success()
         }

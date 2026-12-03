@@ -161,6 +161,13 @@ object ProfileAutoSelector {
         return best
     }
 
+    fun rankedReachableProfiles(subId: String = ""): List<ReachableProfile> {
+        val candidates = loadCandidates(subId)
+            .filter { it.pingMs > 0L }
+            .sortedBy { it.pingMs }
+        return candidates.map { ReachableProfile(it.guid, it.remarks, it.pingMs) }
+    }
+
     fun applyRandomSelection(subId: String = ""): ReachableProfile? {
         val candidates = loadCandidates(subId)
         if (candidates.isEmpty()) return null

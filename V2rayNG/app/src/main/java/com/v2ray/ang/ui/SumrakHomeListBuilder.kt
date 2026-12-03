@@ -1,10 +1,16 @@
 package com.v2ray.ang.ui
 
+import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.extension.isGroupType
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.util.ProfileDaysCountdown
+import com.v2ray.ang.util.SubscriptionDisplayNames
+import com.v2ray.ang.util.ServerDisplayName
+import com.v2ray.ang.util.SumrakServerProtocol
 import com.v2ray.ang.util.Utils
 
 sealed class SumrakHomeRow {
@@ -50,13 +56,29 @@ object SumrakHomeListBuilder {
             val id = sub.guid
             val item = sub.subscription
             val expanded = id in expandedSubscriptionIds
-            val subtitle = when {
-                item.lastUpdated > 0 -> Utils.formatTimestamp(item.lastUpdated, "dd.MM.yyyy HH:mm")
-                else -> ""
+            val ctx = AngApplication.application
+            val subtitleParts = mutableListOf<String>()
+            if (MmkvManager.decodeSettingsBool("${AppConfig.PREF_SUB_UPDATE_FAILED_PREFIX}$id", false)) {
+                subtitleParts.add(ctx.getString(R.string.sumrax_group_update_failed))
             }
+            ProfileDaysCountdown.groupDaysLabel(ctx, id)?.let { subtitleParts.add(it) }
+            if (item.lastUpdated > 0) {
+                subtitleParts.add(
+                    ctx.getString(
+                        R.string.sumrax_group_last_updated,
+                        Utils.formatTimestamp(item.lastUpdated, "dd.MM.yyyy HH:mm"),
+                    ),
+                )
+            }
+            val subtitle = subtitleParts.joinToString(" · ")
+            val title = SubscriptionDisplayNames.title(
+                AngApplication.application,
+                id,
+                item.remarks,
+            )
             rows += SumrakHomeRow.GroupHeader(
                 subscriptionId = id,
-                title = item.remarks.ifBlank { id },
+                title = title,
                 subtitle = subtitle,
                 expanded = expanded,
             )
@@ -114,5 +136,44 @@ object SumrakHomeListBuilder {
     fun defaultExpandedIds(): Set<String> {
         val subs = MmkvManager.decodeSubscriptions().map { it.guid }
         return if (subs.isNotEmpty()) subs.toSet() else setOf(AppConfig.DEFAULT_SUBSCRIPTION_ID)
+    }
+
+    fun filter(rows: List<SumrakHomeRow>, query: String): List<SumrakHomeRow> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return rows
+        val out = mutableListOf<SumrakHomeRow>()
+        var i = 0
+        while (i < rows.size) {
+            when (val row = rows[i]) {
+                is SumrakHomeRow.GroupHeader -> {
+                    val servers = mutableListOf<SumrakHomeRow.Server>()
+                    var j = i + 1
+                    while (j < rows.size) {
+                        val next = rows[j]
+                        if (next is SumrakHomeRow.Server && next.subscriptionId == row.subscriptionId) {
+                            servers.add(next)
+                            j++
+                        } else {
+                            break
+                        }
+                    }
+                    val matching = servers.filter { serverRow ->
+                        val profile = serverRow.cache.profile
+                        val name = ServerDisplayName.fromProfile(profile.remarks, profile.server).lowercase()
+                        val protocol = SumrakServerProtocol.format(profile).lowercase()
+                        name.contains(q) || protocol.contains(q)
+                    }
+                    if (matching.isNotEmpty() || row.title.lowercase().contains(q)) {
+                        out += row.copy(expanded = true)
+                        matching.forEachIndexed { index, serverRow ->
+                            out += serverRow.copy(isLastInGroup = index == matching.lastIndex)
+                        }
+                    }
+                    i = j
+                }
+                else -> i++
+            }
+        }
+        return out
     }
 }

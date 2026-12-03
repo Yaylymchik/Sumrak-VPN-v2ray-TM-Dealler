@@ -10,6 +10,18 @@
     <color name="colorIndicator">@color/sumrax_accent</color>
 
     <!-- Default app palette: black & yellow -->
+    <color name="sumrax_home_bg_top">#0B0D10</color>
+    <color name="sumrax_home_bg_bottom">#050608</color>
+    <color name="sumrax_glass_panel_fill">#D91C2026</color>
+    <color name="sumrax_glass_panel_stroke">#1AFFFFFF</color>
+    <color name="sumrax_glass_amber_fill">#40FFD600</color>
+    <color name="sumrax_glass_button_fill">#D91C2026</color>
+    <color name="sumrax_home_card_surface">#17181C</color>
+    <color name="sumrax_home_card_border">#25262B</color>
+    <color name="sumrax_home_muted_label">#A5A7AD</color>
+    <color name="sumrax_glow_accent_08">#14FFD600</color>
+    <color name="sumrax_glow_accent_10">#1AFFD600</color>
+    <color name="sumrax_glow_accent_12">#1FFFD600</color>
     <color name="sumrax_bg">#0A0A0A</color>
     <color name="sumrax_bg_secondary">#121212</color>
     <color name="sumrax_bg_deep">#000000</color>

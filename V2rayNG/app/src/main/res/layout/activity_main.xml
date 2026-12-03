@@ -84,6 +84,13 @@
                         android:layout_height="0dp"
                         android:layout_weight="1" />
 
+                    <androidx.compose.ui.platform.ComposeView
+                        android:id="@+id/compose_redesign_root"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:visibility="gone" />
+
                     <!-- Server list (secondary screen) -->
                     <LinearLayout
                         android:id="@+id/layout_server_screen"

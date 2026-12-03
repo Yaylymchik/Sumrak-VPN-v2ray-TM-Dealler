@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/sumrax_bottom_nav"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_sumrax_glass_panel"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="8dp">
+
+    <LinearLayout
+        android:id="@+id/nav_item_home"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minHeight="52dp"
+        android:orientation="vertical"
+        android:paddingVertical="4dp">
+
+        <ImageView
+            android:id="@+id/nav_icon_home"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_home_24dp"
+            app:tint="@color/sumrax_accent" />
+
+        <TextView
+            android:id="@+id/nav_label_home"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/sumrax_nav_home"
+            android:textColor="@color/sumrax_accent"
+            android:textSize="11sp" />
+
+        <View
+            android:id="@+id/nav_indicator_home"
+            android:layout_width="28dp"
+            android:layout_height="2dp"
+            android:layout_marginTop="4dp"
+            android:background="@color/sumrax_accent" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/nav_item_servers"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minHeight="52dp"
+        android:orientation="vertical"
+        android:paddingVertical="4dp">
+
+        <ImageView
+            android:id="@+id/nav_icon_servers"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_server_24dp"
+            app:tint="@color/sumrax_ui_home_muted" />
+
+        <TextView
+            android:id="@+id/nav_label_servers"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/jumpjump_servers_title"
+            android:textColor="@color/sumrax_ui_home_muted"
+            android:textSize="11sp" />
+
+        <View
+            android:id="@+id/nav_indicator_servers"
+            android:layout_width="28dp"
+            android:layout_height="2dp"
+            android:layout_marginTop="4dp"
+            android:background="@color/sumrax_accent"
+            android:visibility="invisible" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/nav_item_settings"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minHeight="52dp"
+        android:orientation="vertical"
+        android:paddingVertical="4dp">
+
+        <ImageView
+            android:id="@+id/nav_icon_settings"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_settings_24dp"
+            app:tint="@color/sumrax_ui_home_muted" />
+
+        <TextView
+            android:id="@+id/nav_label_settings"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/sumrax_nav_settings"
+            android:textColor="@color/sumrax_ui_home_muted"
+            android:textSize="11sp" />
+
+        <View
+            android:id="@+id/nav_indicator_settings"
+            android:layout_width="28dp"
+            android:layout_height="2dp"
+            android:layout_marginTop="4dp"
+            android:background="@color/sumrax_accent"
+            android:visibility="invisible" />
+    </LinearLayout>
+</LinearLayout>

@@ -4,14 +4,11 @@ import android.content.Context
 import android.util.AttributeSet
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import java.util.Locale
 
 /**
- * Square “wristwatch” style remaining-days indicator for the home screen.
+ * Compact subscription days-remaining chip on the home screen.
  */
 class WatchDaysRemainingView @JvmOverloads constructor(
     context: Context,
@@ -32,7 +29,12 @@ class WatchDaysRemainingView @JvmOverloads constructor(
             isVisible = false
             return
         }
-        valueView.text = String.format(Locale.US, "%03d", days.coerceIn(0, 999))
+        val capped = days.coerceIn(0, 9999)
+        valueView.text = resources.getQuantityString(
+            R.plurals.sumrax_days_remaining_compact,
+            capped,
+            capped,
+        )
         isVisible = true
     }
 }

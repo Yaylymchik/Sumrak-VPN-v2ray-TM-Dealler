@@ -1,0 +1,205 @@
+diff --git a/V2rayNG/app/src/main/AndroidManifest.xml b/V2rayNG/app/src/main/AndroidManifest.xml
+index 943a18e..4da0ef4 100644
+--- a/V2rayNG/app/src/main/AndroidManifest.xml
++++ b/V2rayNG/app/src/main/AndroidManifest.xml
+@@ -31,6 +31,7 @@
+     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+     <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
++    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+     <uses-permission android:name="android.permission.CAMERA" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
+         tools:ignore="ForegroundServicesPolicy" />
+@@ -357,6 +358,8 @@
+                 android:value="test" />
+         </service>
+ 
++        <receiver android:name=".handler.UpdateInstallResultReceiver" android:exported="false" />
++
+         <receiver
+             android:name=".receiver.WidgetProvider"
+             android:exported="true"
+diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AppUpdateRunner.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AppUpdateRunner.kt
+index 3953bd9..4e150cf 100644
+--- a/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AppUpdateRunner.kt
++++ b/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AppUpdateRunner.kt
+@@ -3,7 +3,8 @@ package com.v2ray.ang.handler
+ import android.app.PendingIntent
+ import android.content.Context
+ import android.content.Intent
+-import android.net.Uri
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
+ import android.os.Build
+ import androidx.core.content.FileProvider
+ import com.v2ray.ang.AppConfig
+@@ -27,7 +28,13 @@ object AppUpdateRunner {
+       val latestVersion: String = "",
+   )
+ 
+-  suspend fun checkAndMaybeDownload(context: Context): RunResult {
++  private val updateLock = Mutex()
++
++  suspend fun checkAndMaybeDownload(context: Context): RunResult = updateLock.withLock {
++    runUpdate(context)
++  }
++
++  private suspend fun runUpdate(context: Context): RunResult {
+     if (!SettingsManager.isAutoCheckUpdateEnabled()) {
+       return RunResult(checked = false)
+     }
+@@ -47,14 +54,11 @@ object AppUpdateRunner {
+     if (downloaded) {
+       MmkvManager.encodeSettings(AppConfig.PREF_LAST_APP_UPDATE_VERSION, result.latestVersion)
+       val apkFile = apkFileForVersion(context, result.latestVersion)
+-      if (SettingsManager.isAutoInstallAppUpdateEnabled()) {
+-        try {
+-          context.startActivity(buildInstallIntent(context, apkFile))
+-        } catch (e: Exception) {
+-          LogUtil.e(AppConfig.TAG, "Auto-install intent failed", e)
+-        }
+-      }
+-      notifyInstallReady(context, result.latestVersion, apkFile)
++      val submitted = SettingsManager.isAutoInstallAppUpdateEnabled() &&
++          Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
++          context.packageManager.canRequestPackageInstalls() &&
++          UpdateInstallResultReceiver.submit(context, apkFile, result.latestVersion)
++      if (!submitted) notifyInstallReady(context, result.latestVersion, apkFile)
+     } else {
+       notifyUpdateAvailable(context, result)
+     }
+@@ -107,7 +111,7 @@ object AppUpdateRunner {
+     )
+   }
+ 
+-  private fun notifyInstallReady(context: Context, version: String, apkFile: File) {
++  internal fun notifyInstallReady(context: Context, version: String, apkFile: File) {
+     val installIntent = buildInstallIntent(context, apkFile)
+     val pending = PendingIntent.getActivity(
+         context,
+diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/handler/UpdateInstallResultReceiver.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/handler/UpdateInstallResultReceiver.kt
+new file mode 100644
+index 0000000..cff1b26
+--- /dev/null
++++ b/V2rayNG/app/src/main/java/com/v2ray/ang/handler/UpdateInstallResultReceiver.kt
+@@ -0,0 +1,94 @@
++package com.v2ray.ang.handler
++
++import android.app.PendingIntent
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.pm.PackageInstaller
++import android.os.Build
++import androidx.annotation.RequiresApi
++import com.v2ray.ang.AppConfig
++import com.v2ray.ang.R
++import com.v2ray.ang.enums.NotificationChannelType
++import com.v2ray.ang.util.LogUtil
++import com.v2ray.ang.util.NotificationHelper
++import java.io.File
++
++class UpdateInstallResultReceiver : BroadcastReceiver() {
++    override fun onReceive(context: Context, intent: Intent) {
++        val version = intent.getStringExtra(VERSION) ?: return
++        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
++        when (status) {
++            PackageInstaller.STATUS_SUCCESS ->
++                NotificationHelper.cancel(NotificationChannelType.APP_UPDATE, context)
++
++            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
++                @Suppress("DEPRECATION")
++                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
++                if (confirm == null) {
++                    offerCachedApk(context, version)
++                    return
++                }
++                val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, 0)
++                val tap = PendingIntent.getActivity(
++                    context, sessionId, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
++                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
++                )
++                NotificationHelper.notifyWithAction(
++                    NotificationChannelType.APP_UPDATE, context,
++                    context.getString(R.string.notification_app_update_ready_title, version),
++                    context.getString(R.string.notification_app_update_ready_body),
++                    context.getString(R.string.notification_app_update_install), tap
++                )
++            }
++            else -> {
++                LogUtil.w(AppConfig.TAG, "Update install ended with status $status")
++                offerCachedApk(context, version)
++            }
++        }
++    }
++
++    private fun offerCachedApk(context: Context, version: String) {
++        val apk = AppUpdateRunner.apkFileForVersion(context, version)
++        if (apk.isFile) AppUpdateRunner.notifyInstallReady(context, version, apk)
++    }
++
++    companion object {
++        private const val VERSION = "release_version"
++
++        @RequiresApi(Build.VERSION_CODES.S)
++        internal fun submit(context: Context, apk: File, version: String): Boolean {
++            val installer = context.packageManager.packageInstaller
++            var id: Int? = null
++            return try {
++                if (installer.mySessions.any { it.appPackageName == context.packageName && it.isSealed }) {
++                    return true
++                }
++                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
++                params.setAppPackageName(context.packageName)
++                params.setSize(apk.length())
++                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
++                val sessionId = installer.createSession(params)
++                id = sessionId
++                installer.openSession(sessionId).use { session ->
++                    session.openWrite("base.apk", 0, apk.length()).use { output ->
++                        apk.inputStream().use { input -> input.copyTo(output) }
++                        session.fsync(output)
++                    }
++                    val result = Intent(context, UpdateInstallResultReceiver::class.java)
++                        .putExtra(VERSION, version)
++                    val callback = PendingIntent.getBroadcast(
++                        context, sessionId, result,
++                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
++                    )
++                    session.commit(callback.intentSender)
++                }
++                true
++            } catch (e: Exception) {
++                id?.let { runCatching { installer.abandonSession(it) } }
++                LogUtil.e(AppConfig.TAG, "Could not submit APK to PackageInstaller", e)
++                false
++            }
++        }
++    }
++}
+diff --git a/V2rayNG/app/src/main/res/values-ru/strings.xml b/V2rayNG/app/src/main/res/values-ru/strings.xml
+index 33807a8..c1db3d1 100644
+--- a/V2rayNG/app/src/main/res/values-ru/strings.xml
++++ b/V2rayNG/app/src/main/res/values-ru/strings.xml
+@@ -337,7 +337,7 @@
+     <string name="title_pref_auto_download_app_update">Автозагрузка обновлений</string>
+     <string name="summary_pref_auto_download_app_update">Скачивать новый APK в фоне и показывать уведомление для установки</string>
+     <string name="title_pref_auto_install_app_update">Автоустановка обновлений</string>
+-    <string name="summary_pref_auto_install_app_update">После загрузки открывать установщик (подтверждение на экране всё равно нужно)</string>
++    <string name="summary_pref_auto_install_app_update">Устанавливать скачанное обновление автоматически, если Android разрешает. Для подтверждения откройте уведомление.</string>
+     <string name="notification_app_update_ready_title">Доступен Sumrak VPN %1$s</string>
+     <string name="notification_app_update_ready_body">Нажмите «Установить», чтобы обновить приложение</string>
+     <string name="notification_app_update_install">Установить</string>
+diff --git a/V2rayNG/app/src/main/res/values/strings.xml b/V2rayNG/app/src/main/res/values/strings.xml
+index 6beeca3..ae6e299 100644
+--- a/V2rayNG/app/src/main/res/values/strings.xml
++++ b/V2rayNG/app/src/main/res/values/strings.xml
+@@ -339,7 +339,7 @@
+     <string name="title_pref_auto_download_app_update">Auto-download updates</string>
+     <string name="summary_pref_auto_download_app_update">When a new APK is found, download it in the background and show an install notification</string>
+     <string name="title_pref_auto_install_app_update">Auto-install updates</string>
+-    <string name="summary_pref_auto_install_app_update">After download, open the system installer (you still confirm on screen)</string>
++    <string name="summary_pref_auto_install_app_update">Install downloaded updates automatically when Android allows it. Open the notification if confirmation is required.</string>
+     <string name="notification_app_update_ready_title">Sumrak VPN %1$s is ready</string>
+     <string name="notification_app_update_ready_body">Tap Install to update the app</string>
+     <string name="notification_app_update_install">Install</string>

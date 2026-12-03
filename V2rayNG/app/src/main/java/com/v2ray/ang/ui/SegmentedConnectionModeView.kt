@@ -36,8 +36,8 @@ class SegmentedConnectionModeView @JvmOverloads constructor(
     init {
         val density = resources.displayMetrics.density
         segmentWidth = (96f * density).toInt()
-        val segmentHeight = (32f * density).toInt()
-        val padding = (3f * density).toInt()
+        val segmentHeight = (36f * density).toInt()
+        val padding = (4f * density).toInt()
 
         background = ContextCompat.getDrawable(context, R.drawable.bg_segmented_track)
         setPadding(padding, padding, padding, padding)
@@ -99,7 +99,7 @@ class SegmentedConnectionModeView @JvmOverloads constructor(
 
     private fun updateLabelColors() {
         val active = ContextCompat.getColor(context, R.color.sumrax_accent)
-        val inactive = ContextCompat.getColor(context, R.color.sumrax_text_tertiary)
+        val inactive = ContextCompat.getColor(context, R.color.sumrax_ui_home_muted)
         smartLabel.setTextColor(if (isSmartMode) active else inactive)
         manualLabel.setTextColor(if (isSmartMode) inactive else active)
     }

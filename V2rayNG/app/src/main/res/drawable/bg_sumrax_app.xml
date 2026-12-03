@@ -1,14 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- WindowBackground: diagonal #18181B -> #1C1B21 -> #18181B -->
+    <!-- Graphite base, darker toward the server list -->
     <item>
         <shape android:shape="rectangle">
             <gradient
-                android:angle="135"
-                android:centerColor="@color/sumrax_bg_secondary"
-                android:endColor="@color/sumrax_bg"
-                android:startColor="@color/sumrax_bg"
+                android:angle="270"
+                android:endColor="@color/sumrax_home_bg_bottom"
+                android:startColor="@color/sumrax_home_bg_top"
                 android:type="linear" />
+        </shape>
+    </item>
+    <!-- Soft edge vignette -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.5"
+                android:centerY="0.38"
+                android:endColor="#7008090C"
+                android:gradientRadius="520dp"
+                android:startColor="#0008090C"
+                android:type="radial" />
         </shape>
     </item>
 </layer-list>

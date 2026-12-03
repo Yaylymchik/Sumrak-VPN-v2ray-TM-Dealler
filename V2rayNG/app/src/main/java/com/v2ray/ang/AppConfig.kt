@@ -130,6 +130,14 @@ object AppConfig {
     const val PREF_HOME_EXPANDED_SUBS = "pref_sumrax_home_expanded_subs"
     const val PREF_HOME_EXPANDED_SUBS_LEGACY = "pref_happ_home_expanded_subs"
     const val PREF_HOME_PINNED_SUBS = "pref_home_pinned_subs"
+    const val PREF_VPN_SESSION_START_MS = "pref_vpn_session_start_ms"
+    const val NETWORK_RECONNECT_DEBOUNCE_MS = 800L
+    const val SMART_CONNECT_MAX_ATTEMPTS = 5
+    const val SMART_CONNECT_TOTAL_TIMEOUT_MS = 45_000L
+    const val SMART_CONNECT_ATTEMPT_WAIT_MS = 12_000L
+    const val PREF_COMPOSE_REDESIGN = "pref_compose_redesign_ui"
+    const val PREF_SMART_FALLBACK_ENABLED = "pref_smart_fallback_enabled"
+    const val PREF_SUB_UPDATE_FAILED_PREFIX = "pref_sub_update_failed_"
     const val PREF_AUTO_SELECT_PROFILE = "pref_auto_select_profile"
     const val PREF_REAL_PING_CONCURRENCY = "pref_real_ping_concurrency"
     const val PREF_PING_TYPE = "pref_ping_type"
