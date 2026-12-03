@@ -31,6 +31,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayoutMediator
 import com.v2ray.ang.AppConfig
@@ -317,7 +318,14 @@ class MainActivity : HelperBaseActivity() {
         applyConnectionUi()
         setupBottomNavigation()
         applyBottomTabUi()
+        setupGlassBackdrop()
         showHomeScreen()
+    }
+
+    private fun setupGlassBackdrop() {
+        homePanel.root.findViewById<View>(R.id.sumrax_bottom_nav)?.let { SumraxGlassBackdrop.enable(it) }
+        homePanel.root.findViewById<View>(R.id.card_subscription_summary)?.let { SumraxGlassBackdrop.enable(it) }
+        homePanel.root.findViewById<View>(R.id.et_servers_search)?.let { SumraxGlassBackdrop.enable(it) }
     }
 
     private fun toggleServersListHidden() {
@@ -441,6 +449,11 @@ class MainActivity : HelperBaseActivity() {
         homePanel.rvConfigGroups.layoutManager = LinearLayoutManager(this)
         homePanel.rvConfigGroups.adapter = homeServerAdapter
         homePanel.rvConfigGroups.setBackgroundResource(android.R.color.transparent)
+        homePanel.rvConfigGroups.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy != 0) SumraxGlassBackdrop.refreshAll()
+            }
+        })
         refreshPickerList()
     }
 
@@ -938,7 +951,7 @@ class MainActivity : HelperBaseActivity() {
             } else when (connectionUiState) {
                 ConnectionUiState.CONNECTED -> {
                     if (!userWantsVpnConnected) {
-                        connectionUiState = ConnectionUiState.DISCONNECTED
+                connectionUiState = ConnectionUiState.DISCONNECTED
                     }
                 }
                 ConnectionUiState.CONNECTING -> {
@@ -1120,7 +1133,7 @@ class MainActivity : HelperBaseActivity() {
             homeAuthorFooter.root.isVisible = home
             if (home) {
                 refreshDaysRemaining()
-            } else {
+        } else {
                 watchDaysRemaining.isVisible = false
                 tvSmartPickedServer.isVisible = false
                 tvHomeSpeedCompact.isVisible = false
@@ -1482,7 +1495,7 @@ class MainActivity : HelperBaseActivity() {
         isSmartScanning = false
         mainViewModel.cancelAllPingTests()
         if (mainViewModel.isRunning.value == true) {
-            CoreServiceManager.stopVService(this)
+        CoreServiceManager.stopVService(this)
         }
     }
 
@@ -1903,9 +1916,9 @@ class MainActivity : HelperBaseActivity() {
                     ContextCompat.getColor(this, R.color.sumrax_ui_text_primary),
                 )
                 homePanel.tvConnectionStatusSecondary.isVisible = false
-                val error = connectionErrorMessage
+        val error = connectionErrorMessage
                 homePanel.tvConnectionError.isVisible = !error.isNullOrBlank()
-                homePanel.tvConnectionError.text = error.orEmpty()
+        homePanel.tvConnectionError.text = error.orEmpty()
                 homePanel.tvConnectionRetry.isVisible = true
                 stopConnectionStatusTicker()
             }
@@ -1926,6 +1939,7 @@ class MainActivity : HelperBaseActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) SumraxGlassBackdrop.refreshAll()
         if (!hasFocus || checkingCachedUpdate || !SettingsManager.isAutoInstallAppUpdateEnabled()) return
         val version = MmkvManager.decodeSettingsString(AppConfig.PREF_LAST_APP_UPDATE_VERSION)
         if (version.isNullOrBlank()) return

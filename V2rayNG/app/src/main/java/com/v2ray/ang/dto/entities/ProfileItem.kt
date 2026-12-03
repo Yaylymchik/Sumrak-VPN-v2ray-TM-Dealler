@@ -53,6 +53,8 @@ data class ProfileItem(
     var secretKey: String? = null,
     var preSharedKey: String? = null,
     var localAddress: String? = null,
+    var remoteDNS: String? = null,
+    var headers: String? = null,
     var reserved: String? = null,
     var mtu: Int? = null,
 
@@ -118,6 +120,8 @@ data class ProfileItem(
 
                 && this.secretKey == obj.secretKey
                 && this.localAddress == obj.localAddress
+                && this.remoteDNS == obj.remoteDNS
+                && this.headers == obj.headers
                 && this.reserved == obj.reserved
                 && this.mtu == obj.mtu
 

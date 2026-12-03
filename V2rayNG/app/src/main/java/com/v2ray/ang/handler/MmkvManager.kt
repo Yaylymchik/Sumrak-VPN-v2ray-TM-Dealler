@@ -152,6 +152,15 @@ object MmkvManager {
         return JsonUtil.fromJsonSafe(json, ProfileItem::class.java)
     }
 
+    /** Resolves storage key for a profile using structural equality. */
+    fun guidForProfile(profile: ProfileItem): String? {
+        return decodeServerList(profile.subscriptionId).firstOrNull { guid ->
+            decodeServerConfig(guid) == profile
+        } ?: decodeAllServerList().firstOrNull { guid ->
+            decodeServerConfig(guid) == profile
+        }
+    }
+
 
     /**
      * Encodes the server configuration.

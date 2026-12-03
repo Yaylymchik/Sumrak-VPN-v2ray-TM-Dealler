@@ -23,4 +23,6 @@
     <dimen name="sumrax_ui_activity_horizontal_margin">16dp</dimen>
     <dimen name="sumrax_ui_settings_divider_height">1dp</dimen>
     <dimen name="sumrax_icon_btn_size">36dp</dimen>
+    <dimen name="sumrax_glass_blur_radius">20dp</dimen>
+    <dimen name="sumrax_glass_panel_corner">16dp</dimen>
 </resources>

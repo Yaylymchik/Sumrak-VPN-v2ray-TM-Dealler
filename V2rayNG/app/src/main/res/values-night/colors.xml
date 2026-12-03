@@ -17,7 +17,7 @@
     <color name="sumrax_glass_panel_stroke">#1AFFFFFF</color>
     <color name="sumrax_glass_amber_fill">#40FFD600</color>
     <color name="sumrax_glass_button_fill">#D91C2026</color>
-    <color name="sumrax_home_card_surface">#17181C</color>
+    <color name="sumrax_home_card_surface">#D91C2026</color>
     <color name="sumrax_home_card_border">#25262B</color>
     <color name="sumrax_home_muted_label">#A5A7AD</color>
     <color name="sumrax_glow_accent_08">#14FFD600</color>

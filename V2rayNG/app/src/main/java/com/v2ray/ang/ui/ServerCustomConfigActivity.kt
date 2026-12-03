@@ -15,6 +15,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.fmt.CustomFmt
+import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
@@ -77,15 +78,20 @@ class ServerCustomConfigActivity : BaseActivity() {
             return false
         }
 
+        val existing = MmkvManager.decodeServerConfig(editGuid)
         val profileItem = try {
-            CustomFmt.parse(binding.editor.text.toString())
+            if (existing?.configType == EConfigType.CUSTOM_OUTBOUND) {
+                CustomOutboundFmt.parse(binding.editor.text.toString()).first
+            } else {
+                CustomFmt.parse(binding.editor.text.toString())
+            }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to parse custom configuration", e)
             toast("${getString(R.string.toast_malformed_josn)} ${e.cause?.message}")
             return false
         }
 
-        val config = MmkvManager.decodeServerConfig(editGuid) ?: ProfileItem.create(EConfigType.CUSTOM)
+        val config = existing ?: ProfileItem.create(EConfigType.CUSTOM)
         binding.etRemarks.text.let {
             config.remarks = if (it.isNullOrEmpty()) profileItem?.remarks.orEmpty() else it.toString()
         }
@@ -93,8 +99,17 @@ class ServerCustomConfigActivity : BaseActivity() {
         config.serverPort = profileItem?.serverPort
         config.description = AngConfigManager.generateDescription(config)
 
+        if (config.configType == EConfigType.CUSTOM_OUTBOUND) {
+            val raw = try {
+                CustomOutboundFmt.parse(binding.editor.text.toString()).second
+            } catch (_: Exception) {
+                binding.editor.text.toString()
+            }
+            MmkvManager.encodeServerRaw(editGuid, raw)
+        } else {
+            MmkvManager.encodeServerRaw(editGuid, binding.editor.text.toString())
+        }
         MmkvManager.encodeServerConfig(editGuid, config)
-        MmkvManager.encodeServerRaw(editGuid, binding.editor.text.toString())
         if (isRunning) {
             SettingsChangeManager.makeRestartService()
         }

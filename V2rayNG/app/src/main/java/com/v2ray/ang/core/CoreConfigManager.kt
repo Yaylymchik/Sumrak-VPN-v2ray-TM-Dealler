@@ -820,6 +820,15 @@ object CoreConfigManager {
      * Convert one profile object into one outbound object.
      */
     private fun convertProfile2Outbound(profileItem: ProfileItem): V2rayConfig.OutboundBean? {
+        if (profileItem.configType == EConfigType.CUSTOM_OUTBOUND) {
+            val guid = MmkvManager.guidForProfile(profileItem)
+            if (guid != null) {
+                MmkvManager.decodeServerRaw(guid)?.let {
+                    return JsonUtil.fromJsonSafe(it, V2rayConfig.OutboundBean::class.java)
+                }
+            }
+            return null
+        }
         return CoreOutboundBuilder.convert(profileItem)
     }
 

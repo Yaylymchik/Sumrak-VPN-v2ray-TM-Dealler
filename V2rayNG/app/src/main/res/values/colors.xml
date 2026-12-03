@@ -14,11 +14,11 @@
     <color name="sumrax_home_bg_bottom">#F4F6F8</color>
     <color name="sumrax_app_vignette_start">#00E8ECF0</color>
     <color name="sumrax_app_vignette_end">#48B8BEC8</color>
-    <color name="sumrax_glass_panel_fill">#D9FFFFFF</color>
+    <color name="sumrax_glass_panel_fill">#A8FFFFFF</color>
     <color name="sumrax_glass_panel_stroke">#33000000</color>
     <color name="sumrax_glass_amber_fill">#40FFD600</color>
-    <color name="sumrax_glass_button_fill">#E6FFFFFF</color>
-    <color name="sumrax_home_card_surface">#FFFFFF</color>
+    <color name="sumrax_glass_button_fill">#B3FFFFFF</color>
+    <color name="sumrax_home_card_surface">#A8FFFFFF</color>
     <color name="sumrax_home_card_border">#D8DCE2</color>
     <color name="sumrax_home_muted_label">#6B7280</color>
     <color name="sumrax_glow_accent_08">#14FFD600</color>

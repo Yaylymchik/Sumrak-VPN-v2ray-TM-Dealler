@@ -29,6 +29,7 @@ object SubscriptionMetaApplier {
     private const val SUBSCRIPTION_PING_ONOPEN = "subscription-ping-onopen-enabled"
     private const val PROFILE_TITLE = "profile-title"
     private const val PROFILE_UPDATE_INTERVAL = "profile-update-interval"
+    private const val ROUTING_PROFILE = "routing"
 
     fun apply(subItem: SubscriptionItem, headers: Map<String, String>, subscriptionUrl: String? = null) {
         val params = mutableMapOf<String, String>()
@@ -79,6 +80,10 @@ object SubscriptionMetaApplier {
                 subItem.updateInterval = minutes
                 subItem.autoUpdate = true
             }
+        }
+
+        params[ROUTING_PROFILE]?.takeIf { it.isNotBlank() }?.let { routingUrl ->
+            HappRoutingImporter.importRulesetsFromUrl(routingUrl)
         }
     }
 

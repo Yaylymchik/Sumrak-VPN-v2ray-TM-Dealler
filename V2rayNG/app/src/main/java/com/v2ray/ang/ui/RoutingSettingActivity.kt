@@ -17,8 +17,11 @@ import com.v2ray.ang.contracts.BaseAdapterListener
 import com.v2ray.ang.databinding.ActivityRoutingSettingBinding
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
+import com.v2ray.ang.handler.HappRoutingImporter
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.v2ray.ang.helper.SimpleItemTouchHelperCallback
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
@@ -94,6 +97,7 @@ class RoutingSettingActivity : HelperBaseActivity() {
         R.id.import_predefined_rulesets -> importPredefined().let { true }
         R.id.import_rulesets_from_clipboard -> importFromClipboard().let { true }
         R.id.import_rulesets_from_qrcode -> importQRcode()
+        R.id.import_rulesets_from_url -> importFromUrl().let { true }
         R.id.export_rulesets_to_clipboard -> export2Clipboard().let { true }
         else -> super.onOptionsItemSelected(item)
     }
@@ -151,6 +155,45 @@ class RoutingSettingActivity : HelperBaseActivity() {
                 }
                 .show()
         }.show()
+    }
+
+    private fun importFromUrl() {
+        val inputLayout = TextInputLayout(this).apply {
+            setPadding(
+                resources.getDimensionPixelSize(R.dimen.padding_spacing_dp16),
+                resources.getDimensionPixelSize(R.dimen.padding_spacing_dp8),
+                resources.getDimensionPixelSize(R.dimen.padding_spacing_dp16),
+                0,
+            )
+        }
+        val editText = TextInputEditText(this).apply {
+            hint = getString(R.string.routing_settings_import_rulesets_url_hint)
+            setSingleLine()
+        }
+        inputLayout.addView(editText)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.routing_settings_import_rulesets_from_url)
+            .setView(inputLayout)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val url = editText.text?.toString()?.trim().orEmpty()
+                if (url.isEmpty()) {
+                    toastError(R.string.toast_failure)
+                    return@setPositiveButton
+                }
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val ok = HappRoutingImporter.importRulesetsFromUrl(url)
+                    withContext(Dispatchers.Main) {
+                        if (ok) {
+                            refreshData()
+                            toastSuccess(R.string.toast_success)
+                        } else {
+                            toastError(R.string.toast_failure)
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun importFromClipboard() {

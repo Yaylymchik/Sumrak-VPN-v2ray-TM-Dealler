@@ -10,6 +10,7 @@ import com.v2ray.ang.databinding.ActivityLogcatBinding
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.HappRoutingImporter
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.encrypt.EncryptedCryptResolver
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,14 @@ class UrlSchemeActivity : BaseActivity() {
                     Intent.ACTION_VIEW -> {
                         val data = intent.data
                         when {
+                            data != null && HappRoutingImporter.matches(data) -> {
+                                if (HappRoutingImporter.importFromUri(data)) {
+                                    toast(R.string.toast_success)
+                                } else {
+                                    toastError(R.string.toast_failure)
+                                }
+                            }
+
                             data != null && isDirectEncryptedDeeplink(data) -> {
                                 parseUri(deeplinkToImportString(data), data.fragment)
                             }
