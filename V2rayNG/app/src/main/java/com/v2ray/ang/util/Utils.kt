@@ -557,7 +557,8 @@ object Utils {
      *
      * @return True if the package is Google Play, false otherwise.
      */
-    fun isGoogleFlavor(): Boolean = BuildConfig.FLAVOR == "playstore"
+    fun isGoogleFlavor(): Boolean =
+        BuildConfig.FLAVOR == "playstore" || BuildConfig.FLAVOR.isBlank()
 
     /**
      * Converts an InetAddress to its long representation

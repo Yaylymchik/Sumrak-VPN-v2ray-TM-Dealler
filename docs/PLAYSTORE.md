@@ -1,6 +1,6 @@
 # Публикация Sumrak VPN в Google Play
 
-Пакет для магазина: **`com.sumrax.app`** (flavor `playstore`, без суффикса `.fdroid`).
+Пакет для магазина: **`com.sumrax.app`** (flavor `playstore`).
 
 ## 1. Аккаунт и приложение в Play Console
 

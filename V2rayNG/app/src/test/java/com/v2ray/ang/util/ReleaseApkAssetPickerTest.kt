@@ -28,19 +28,7 @@ class ReleaseApkAssetPickerTest {
     }
 
     @Test
-    fun fdroid_picks_fdroid_assets() {
-        val assets = listOf(
-            "SumrakVPN_2.2.23_universal.apk",
-            "SumrakVPN_2.2.23-fdroid_universal.apk",
-        )
-        assertEquals(
-            "SumrakVPN_2.2.23-fdroid_universal.apk",
-            ReleaseApkAssetPicker.pick(playstoreDistribution = false, assets),
-        )
-    }
-
-    @Test
-    fun detects_distribution_from_flavor_and_application_id() {
+    fun detects_playstore_from_flavor_and_application_id() {
         assertEquals(true, ReleaseApkAssetPicker.isPlaystoreDistribution("playstore", "com.sumrax.app"))
         assertEquals(false, ReleaseApkAssetPicker.isPlaystoreDistribution("fdroid", "com.sumrax.app.fdroid"))
     }

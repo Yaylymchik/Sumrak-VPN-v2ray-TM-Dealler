@@ -4,7 +4,7 @@ import android.os.Build
 import com.v2ray.ang.BuildConfig
 
 /**
- * Picks a GitHub release APK asset matching this app distribution (playstore vs F-Droid).
+ * Picks a GitHub release APK asset; legacy F-Droid-named assets are ignored.
  */
 object ReleaseApkAssetPicker {
 

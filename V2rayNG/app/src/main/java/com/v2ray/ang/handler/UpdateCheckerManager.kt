@@ -53,7 +53,7 @@ object UpdateCheckerManager {
                 if (apkAsset == null) {
                     LogUtil.w(
                         AppConfig.TAG,
-                        "Release ${latest.tagName} has no APK for ${if (ReleaseApkAssetPicker.isPlaystoreDistribution()) "playstore" else "fdroid"}",
+                        "Release ${latest.tagName} has no compatible playstore APK",
                     )
                 }
                 CheckUpdateResult(
