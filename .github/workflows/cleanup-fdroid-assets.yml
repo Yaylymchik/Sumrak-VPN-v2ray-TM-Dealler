@@ -1,0 +1,45 @@
+name: Remove F-Droid APKs from Releases
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    name: Delete fdroid-named release assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete F-Droid APK assets from all releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          page=1
+          deleted=0
+          while true; do
+            releases=$(curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}")
+            count=$(echo "${releases}" | jq 'length')
+            if [ "${count}" -eq 0 ]; then
+              break
+            fi
+            while read -r asset_id asset_name; do
+              [ -z "${asset_id}" ] && continue
+              echo "Deleting ${asset_name} (id=${asset_id})"
+              curl -fsSL -X DELETE \
+                -H "Authorization: Bearer ${GH_TOKEN}" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${REPO}/releases/assets/${asset_id}"
+              deleted=$((deleted + 1))
+            done < <(echo "${releases}" | jq -r '.[].assets[]? | select(.name | test("fdroid"; "i")) | "\(.id) \(.name)"')
+            if [ "${count}" -lt 100 ]; then
+              break
+            fi
+            page=$((page + 1))
+          done
+          echo "Removed ${deleted} F-Droid asset(s)."
