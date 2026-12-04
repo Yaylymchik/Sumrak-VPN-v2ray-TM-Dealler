@@ -7,7 +7,7 @@ data class SubscriptionItem(
     val addedTime: Long = System.currentTimeMillis(),
     var lastUpdated: Long = -1,
     var autoUpdate: Boolean = true,
-    var updateInterval: Long = 30, // in minutes, default to 30 minutes
+    var updateInterval: Long = 20, // in minutes, default to 20 minutes
     var prevProfile: String? = null,
     var nextProfile: String? = null,
     var filter: String? = null,
@@ -34,6 +34,16 @@ data class SubscriptionItem(
     var noiseEnabled: Boolean? = null,
     var noiseRand: String? = null,
     var noiseDelay: String? = null,
+
+    /**
+     * Subscription expiry from `subscription-userinfo` (`expire=`), Unix seconds.
+     * 0 = unknown / not provided by the provider.
+     */
+    var expire: Long = 0L,
+    /** Used traffic bytes (`upload` + `download`) from `subscription-userinfo`, -1 if unknown. */
+    var bytesUsed: Long = -1L,
+    /** Traffic limit bytes (`total`) from `subscription-userinfo`, -1 if unknown / unlimited. */
+    var bytesTotal: Long = -1L,
 
     /** Raw days from profile remarks when countdown started. */
     var daysRawAtCapture: Int? = null,

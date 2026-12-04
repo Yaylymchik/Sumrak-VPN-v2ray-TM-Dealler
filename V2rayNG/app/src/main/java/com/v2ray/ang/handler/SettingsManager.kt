@@ -529,10 +529,11 @@ object SettingsManager {
     }
 
     /**
-     * One-time: enable global auto-update every 30 minutes for all subscriptions.
+     * One-time: enable global auto-update every 20 minutes for all subscriptions.
+     * V2 re-applies the interval for installs that already ran the older 30-minute V1 policy.
      */
     fun applySubscriptionAutoUpdatePolicyDefaults(): Boolean {
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SUBSCRIPTION_AUTO_UPDATE_POLICY_V1, false)) {
+        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SUBSCRIPTION_AUTO_UPDATE_POLICY_V2, false)) {
             return false
         }
         MmkvManager.encodeSettings(AppConfig.PREF_SUBSCRIPTION_AUTO_UPDATE_ENABLE, true)
@@ -545,7 +546,7 @@ object SettingsManager {
                 sub.autoUpdate = true
                 changed = true
             }
-            if (sub.updateInterval < interval) {
+            if (sub.updateInterval != interval) {
                 sub.updateInterval = interval
                 changed = true
             }
@@ -554,6 +555,7 @@ object SettingsManager {
             }
         }
         MmkvManager.encodeSettings(AppConfig.PREF_SUBSCRIPTION_AUTO_UPDATE_POLICY_V1, true)
+        MmkvManager.encodeSettings(AppConfig.PREF_SUBSCRIPTION_AUTO_UPDATE_POLICY_V2, true)
         return true
     }
 

@@ -988,21 +988,32 @@ class MainActivity : HelperBaseActivity() {
         val runningRemarks = CoreServiceManager.getRunningServerName().takeIf { it.isNotBlank() }
         val fallback = findFirstProfileWithDays()
 
-        val remarks = ProfileRemarkParser.resolveRemarksWithDays(
-            selectedRemarks,
-            runningRemarks,
-            fallback?.second
-        )
+        val subscriptionId = selectedProfile?.subscriptionId?.takeIf { it.isNotBlank() }
+            ?: fallback?.let { MmkvManager.decodeServerConfig(it.first)?.subscriptionId }?.takeIf { it.isNotBlank() }
+            ?: MmkvManager.decodeSubscriptions()
+                .firstOrNull { it.subscription.enabled && it.subscription.url.isNotBlank() }
+                ?.guid
+            ?: MmkvManager.decodeSubscriptions().firstOrNull { it.subscription.enabled }?.guid
+
+        // Prefer provider expire from the subscription (Happ-style); fall back to profile remarks.
+        val daysFromSub = subscriptionId?.let { ProfileDaysCountdown.resolveForSubscription(it) }
+        val remarks = if (daysFromSub != null) {
+            null
+        } else {
+            ProfileRemarkParser.resolveRemarksWithDays(
+                selectedRemarks,
+                runningRemarks,
+                fallback?.second
+            )
+        }
         val guid = when {
+            daysFromSub != null -> selectedGuid
             selectedRemarks != null && ProfileRemarkParser.parseRemainingDays(selectedRemarks) != null -> selectedGuid
             fallback != null && remarks == fallback.second -> fallback.first
             else -> selectedGuid
         }
-        val subscriptionId = guid?.let { MmkvManager.decodeServerConfig(it)?.subscriptionId }
-            ?: selectedProfile?.subscriptionId
-            ?: fallback?.let { MmkvManager.decodeServerConfig(it.first)?.subscriptionId }
 
-        val days = remarks?.let {
+        val days = daysFromSub ?: remarks?.let {
             ProfileRemarkParser.resolveLiveRemainingDays(it, subscriptionId, guid)
         }
         homePanel.watchDaysRemaining.setRemainingDays(days)
@@ -1013,7 +1024,7 @@ class MainActivity : HelperBaseActivity() {
         applySubscriptionRenewalUi(days, subscriptionId)
         watchDaysGuid = guid
         watchDaysSubId = subscriptionId
-        watchDaysRemarks = remarks
+        watchDaysRemarks = remarks ?: selectedRemarks
         updateSmartPickedLabel()
         refreshHomeSubscriptionCard()
     }
@@ -1169,11 +1180,15 @@ class MainActivity : HelperBaseActivity() {
     }
 
     private fun showSubscriptionExpiryDialog() {
-        val remarks = watchDaysRemarks ?: return
-        val days = ProfileDaysCountdown.resolve(remarks, watchDaysSubId, watchDaysGuid) ?: return
-        val expiry = ProfileDaysCountdown.estimateExpiryDate(remarks, watchDaysSubId, watchDaysGuid)
+        val days = watchDaysSubId?.let { ProfileDaysCountdown.resolveForSubscription(it) }
+            ?: watchDaysRemarks?.let {
+                ProfileDaysCountdown.resolve(it, watchDaysSubId, watchDaysGuid)
+            }
+            ?: return
+        val expiry = ProfileDaysCountdown.estimateExpiryDateForSubscription(watchDaysSubId)
+            ?: ProfileDaysCountdown.estimateExpiryDate(watchDaysRemarks, watchDaysSubId, watchDaysGuid)
         val message = buildString {
-            append(getString(R.string.profile_days_remaining, days))
+            append(ProfileDaysCountdown.formatDaysLabel(this@MainActivity, days))
             expiry?.let {
                 append("\n")
                 append(
@@ -1751,11 +1766,8 @@ class MainActivity : HelperBaseActivity() {
         val lines = content.lines().filter { it.isNotBlank() }
         if (connectionUiState == ConnectionUiState.CONNECTED) {
             captureHandshakeFromTestResult(content)
-            applyHomeFooterPingStatus(null, null)
-            homePanel.tvHomeConnectionTest.isVisible = false
-            homePanel.tvHomeConnectionIp.isVisible = false
-            return
         }
+        // Show ping delay in the YayLym / Sumrak footer (also while connected).
         applyHomeFooterPingStatus(lines.firstOrNull(), lines.getOrNull(1))
 
         homePanel.layoutHomeTraffic.isVisible = false

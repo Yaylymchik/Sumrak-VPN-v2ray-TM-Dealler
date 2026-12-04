@@ -677,7 +677,8 @@ object AngConfigManager {
             SubscriptionMetaApplier.apply(
                 subItem = it.subscription,
                 headers = fetchResult?.headers.orEmpty(),
-                subscriptionUrl = url
+                subscriptionUrl = url,
+                body = configText,
             )
 
             val count = parseConfigViaSub(configText, it.guid, false)

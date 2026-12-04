@@ -6,9 +6,9 @@ import com.v2ray.ang.util.Utils
 import java.net.URI
 
 /**
- * Applies provider MetaParams (HTTP response headers / subscription URL query)
- * onto a [SubscriptionItem] so fragmentation, mux, noise, ping and auto-connect
- * settings follow the profile after import/update.
+ * Applies provider MetaParams (HTTP response headers / subscription URL query / `#key:` body lines)
+ * onto a [SubscriptionItem] so fragmentation, mux, noise, ping, auto-connect and
+ * subscription-userinfo (expire / traffic) follow the provider after import/update.
  */
 object SubscriptionMetaApplier {
 
@@ -29,9 +29,15 @@ object SubscriptionMetaApplier {
     private const val SUBSCRIPTION_PING_ONOPEN = "subscription-ping-onopen-enabled"
     private const val PROFILE_TITLE = "profile-title"
     private const val PROFILE_UPDATE_INTERVAL = "profile-update-interval"
+    private const val SUBSCRIPTION_USERINFO = "subscription-userinfo"
     private const val ROUTING_PROFILE = "routing"
 
-    fun apply(subItem: SubscriptionItem, headers: Map<String, String>, subscriptionUrl: String? = null) {
+    fun apply(
+        subItem: SubscriptionItem,
+        headers: Map<String, String>,
+        subscriptionUrl: String? = null,
+        body: String? = null,
+    ) {
         val params = mutableMapOf<String, String>()
         headers.forEach { (k, v) ->
             val key = k.trim().lowercase()
@@ -41,6 +47,9 @@ object SubscriptionMetaApplier {
             }
         }
         parseUrlQuery(subscriptionUrl).forEach { (k, v) ->
+            params.putIfAbsent(k, v)
+        }
+        parseBodyMeta(body).forEach { (k, v) ->
             params.putIfAbsent(k, v)
         }
         if (params.isEmpty()) return
@@ -82,9 +91,50 @@ object SubscriptionMetaApplier {
             }
         }
 
+        params[SUBSCRIPTION_USERINFO]?.let { applyUserInfo(subItem, it) }
+
         params[ROUTING_PROFILE]?.takeIf { it.isNotBlank() }?.let { routingUrl ->
             HappRoutingImporter.importRulesetsFromUrl(routingUrl)
         }
+    }
+
+    private fun applyUserInfo(subItem: SubscriptionItem, raw: String) {
+        val pairs = linkedMapOf<String, String>()
+        raw.split(';').forEach { part ->
+            val trimmed = part.trim()
+            if (trimmed.isEmpty()) return@forEach
+            val idx = trimmed.indexOf('=')
+            if (idx <= 0) return@forEach
+            val key = trimmed.substring(0, idx).trim().lowercase()
+            val value = trimmed.substring(idx + 1).trim()
+            if (key.isNotEmpty()) pairs[key] = value
+        }
+        pairs["expire"]?.toLongOrNull()?.takeIf { it > 0L }?.let { subItem.expire = it }
+        val upload = pairs["upload"]?.toLongOrNull()
+        val download = pairs["download"]?.toLongOrNull()
+        if (upload != null || download != null) {
+            subItem.bytesUsed = (upload ?: 0L) + (download ?: 0L)
+        }
+        pairs["total"]?.toLongOrNull()?.let { subItem.bytesTotal = it }
+    }
+
+    /** Happ-style body meta: `#subscription-userinfo: upload=0; ...` */
+    private fun parseBodyMeta(body: String?): Map<String, String> {
+        if (body.isNullOrBlank()) return emptyMap()
+        val result = linkedMapOf<String, String>()
+        for (line in body.lineSequence()) {
+            val trimmed = line.trim()
+            if (!trimmed.startsWith("#")) continue
+            val content = trimmed.removePrefix("#").trim()
+            val idx = content.indexOf(':')
+            if (idx <= 0) continue
+            val key = content.substring(0, idx).trim().lowercase()
+            val value = content.substring(idx + 1).trim()
+            if (key.isNotEmpty() && value.isNotEmpty()) {
+                result.putIfAbsent(key, value)
+            }
+        }
+        return result
     }
 
     private fun parseUrlQuery(url: String?): Map<String, String> {

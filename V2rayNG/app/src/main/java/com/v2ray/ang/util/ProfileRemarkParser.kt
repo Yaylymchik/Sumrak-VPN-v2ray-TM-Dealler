@@ -6,6 +6,9 @@ import com.v2ray.ang.handler.MmkvManager
 
 object ProfileRemarkParser {
     private val PATTERNS = listOf(
+        // Explicit "Работает 23 дн" / "Works 23 days" style remarks (profile fallback).
+        Regex("""Работает\s+(\d{1,4})\s*дн""", RegexOption.IGNORE_CASE),
+        Regex("""Works\s+(\d{1,4})\s*(?:дн|d|days?)?""", RegexOption.IGNORE_CASE),
         Regex("""\]-\[(\d{1,4})"""),
         Regex("""\[\s*(\d{1,4})\s*(?:deys?|дн|d|day|days)?[^\]]*\]""", RegexOption.IGNORE_CASE),
         Regex("""(\d{1,4})\s*deys""", RegexOption.IGNORE_CASE),

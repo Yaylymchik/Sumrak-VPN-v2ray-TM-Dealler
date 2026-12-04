@@ -228,10 +228,16 @@ class SubEditActivity : BaseActivity() {
             return false
         }
 
-        val subItem = MmkvManager.decodeSubscription(editSubId) ?: SubscriptionItem()
+        val existing = MmkvManager.decodeSubscription(editSubId)
+        val subItem = existing ?: SubscriptionItem()
 
         subItem.remarks = binding.etRemarks.text.toString()
-        subItem.url = binding.etUrl.text.toString()
+        // URL field is hidden — keep the stored link, never clear it from this screen.
+        val urlFromField = binding.etUrl.text.toString().trim()
+        subItem.url = when {
+            urlFromField.isNotEmpty() -> urlFromField
+            else -> existing?.url.orEmpty()
+        }
         subItem.userAgent = binding.etUserAgent.text.toString()
         subItem.filter = binding.etFilter.text.toString()
         subItem.enabled = binding.chkEnable.isChecked

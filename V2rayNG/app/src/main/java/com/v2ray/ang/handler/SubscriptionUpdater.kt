@@ -28,7 +28,7 @@ object SubscriptionUpdater {
 
     /**
      * Sync subscription auto-update with current settings.
-     * Schedules a single global job that refreshes all subscriptions every 30 minutes.
+     * Schedules a single global job that refreshes all subscriptions every 20 minutes.
      */
     fun sync(
         context: Context = AngApplication.application,

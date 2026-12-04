@@ -329,7 +329,7 @@
     <string name="title_pref_auto_update_subscription">Automatic update subscriptions</string>
     <string name="summary_pref_auto_update_subscription">Update your subscriptions automatically at set intervals in the background. Depending on the device, this feature may not always work</string>
     <string name="title_pref_subscription_auto_update_enable">Auto-update all subscriptions</string>
-    <string name="summary_pref_subscription_auto_update_enable">When enabled, all subscriptions update in the background every 30 minutes</string>
+    <string name="summary_pref_subscription_auto_update_enable">When enabled, all subscriptions update in the background every 20 minutes</string>
     <string name="title_pref_subscription_update_on_launch">Update subscriptions on app launch</string>
     <string name="summary_pref_subscription_update_on_launch">Refresh all subscriptions every time the app opens</string>
     <string name="title_pref_force_global_user_agent">Force global User-Agent</string>

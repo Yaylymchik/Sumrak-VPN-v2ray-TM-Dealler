@@ -45,7 +45,9 @@ object AppConfig {
     const val PREF_SUBSCRIPTION_AUTO_UPDATE_ENABLE = "pref_subscription_auto_update_enable"
     const val PREF_SUBSCRIPTION_UPDATE_ON_LAUNCH = "pref_subscription_update_on_launch"
     const val PREF_SUBSCRIPTION_AUTO_UPDATE_POLICY_V1 = "pref_subscription_auto_update_policy_v1"
-    const val SUBSCRIPTION_AUTO_UPDATE_INTERVAL_MINUTES = 30L
+    /** Applied once to force 20-minute global auto-update (supersedes V1's 30 minutes). */
+    const val PREF_SUBSCRIPTION_AUTO_UPDATE_POLICY_V2 = "pref_subscription_auto_update_policy_v2"
+    const val SUBSCRIPTION_AUTO_UPDATE_INTERVAL_MINUTES = 20L
     const val PREF_AUTO_CHECK_UPDATE = "pref_auto_check_update"
     const val PREF_AUTO_DOWNLOAD_APP_UPDATE = "pref_auto_download_app_update"
     const val PREF_AUTO_INSTALL_APP_UPDATE = "pref_auto_install_app_update"

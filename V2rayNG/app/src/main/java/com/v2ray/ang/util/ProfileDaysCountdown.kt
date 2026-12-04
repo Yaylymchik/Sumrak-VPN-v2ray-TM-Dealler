@@ -12,10 +12,40 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 /**
- * Decrements remaining-day counters after they are first read from profile remarks.
- * Re-seeds when the provider publishes a new raw day value (subscription update).
+ * Remaining-day counters for the home UI.
+ *
+ * Priority (like Happ):
+ * 1. Subscription `expire` from `subscription-userinfo`
+ * 2. Fallback: day counters embedded in profile remarks (e.g. "Работает 23 дн")
  */
 object ProfileDaysCountdown {
+
+    fun daysFromExpireUnix(expireUnixSec: Long): Int? {
+        if (expireUnixSec <= 0L) return null
+        val zone = ZoneId.systemDefault()
+        val expiryDate = Instant.ofEpochSecond(expireUnixSec).atZone(zone).toLocalDate()
+        val today = LocalDate.now(zone)
+        return ChronoUnit.DAYS.between(today, expiryDate).toInt()
+    }
+
+    fun daysFromSubscription(sub: SubscriptionItem?): Int? {
+        if (sub == null) return null
+        return daysFromExpireUnix(sub.expire)
+    }
+
+    /**
+     * Remaining days for a subscription group: provider expire first, then profile remarks.
+     */
+    fun resolveForSubscription(subscriptionId: String): Int? {
+        if (subscriptionId.isBlank()) return null
+        val sub = MmkvManager.decodeSubscription(subscriptionId)
+        daysFromSubscription(sub)?.let { return it }
+        for (guid in MmkvManager.decodeServerList(subscriptionId)) {
+            val profile = MmkvManager.decodeServerConfig(guid) ?: continue
+            resolve(profile.remarks, subscriptionId, guid)?.let { return it }
+        }
+        return null
+    }
 
     fun resolve(remarks: String?, subscriptionId: String? = null, guid: String? = null): Int? {
         val raw = ProfileRemarkParser.parseRemainingDays(remarks) ?: return null
@@ -27,6 +57,8 @@ object ProfileDaysCountdown {
 
         if (!subId.isNullOrBlank()) {
             val sub = MmkvManager.decodeSubscription(subId) ?: return raw
+            // Prefer absolute expire from the subscription itself when present.
+            daysFromSubscription(sub)?.let { return it }
             return persistAndCompute(
                 raw = raw,
                 baseline = sub.daysBaseline,
@@ -95,12 +127,35 @@ object ProfileDaysCountdown {
             .toEpochMilli()
     }
 
+    fun estimateExpiryDateForSubscription(subscriptionId: String?): LocalDate? {
+        if (subscriptionId.isNullOrBlank()) return null
+        val sub = MmkvManager.decodeSubscription(subscriptionId)
+        if (sub != null && sub.expire > 0L) {
+            return Instant.ofEpochSecond(sub.expire)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+        }
+        for (guid in MmkvManager.decodeServerList(subscriptionId)) {
+            val profile = MmkvManager.decodeServerConfig(guid) ?: continue
+            estimateExpiryDate(profile.remarks, subscriptionId, guid)?.let { return it }
+        }
+        return null
+    }
+
     /** Rough calendar expiry from live remaining days (for UI hints). */
     fun estimateExpiryDate(
         remarks: String?,
         subscriptionId: String? = null,
         guid: String? = null,
     ): LocalDate? {
+        subscriptionId?.takeIf { it.isNotBlank() }?.let { subId ->
+            val sub = MmkvManager.decodeSubscription(subId)
+            if (sub != null && sub.expire > 0L) {
+                return Instant.ofEpochSecond(sub.expire)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+            }
+        }
         val remaining = resolve(remarks, subscriptionId, guid) ?: return null
         return LocalDate.now(ZoneId.systemDefault()).plusDays(remaining.toLong())
     }
@@ -109,17 +164,17 @@ object ProfileDaysCountdown {
         return date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
     }
 
-    fun groupDaysLabel(context: Context, subscriptionId: String): String? {
-        for (guid in MmkvManager.decodeServerList(subscriptionId)) {
-            val profile = MmkvManager.decodeServerConfig(guid) ?: continue
-            val days = resolve(profile.remarks, subscriptionId, guid) ?: continue
-            return when {
-                days < 0 -> context.getString(R.string.sumrax_subscription_expired)
-                days == 0 -> context.getString(R.string.sumrax_subscription_expires_today)
-                else -> context.getString(R.string.sumrax_group_days_left, days)
-            }
+    fun formatDaysLabel(context: Context, days: Int): String {
+        return when {
+            days < 0 -> context.getString(R.string.sumrax_subscription_expired)
+            days == 0 -> context.getString(R.string.sumrax_subscription_expires_today)
+            else -> context.getString(R.string.sumrax_group_days_left, days)
         }
-        return null
+    }
+
+    fun groupDaysLabel(context: Context, subscriptionId: String): String? {
+        val days = resolveForSubscription(subscriptionId) ?: return null
+        return formatDaysLabel(context, days)
     }
 
     private fun daysElapsed(fromEpochMs: Long, toEpochMs: Long): Int {

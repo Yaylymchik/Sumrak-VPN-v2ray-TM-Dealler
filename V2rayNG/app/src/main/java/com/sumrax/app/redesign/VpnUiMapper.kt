@@ -72,9 +72,7 @@ object VpnUiMapper {
             primary.subscription.remarks,
         ).ifBlank { primary.subscription.remarks }
         val daysLine = ProfileDaysCountdown.groupDaysLabel(context, primary.guid)
-        val firstGuid = MmkvManager.decodeServerList(primary.guid).firstOrNull()
-        val remarks = firstGuid?.let { MmkvManager.decodeServerConfig(it)?.remarks }
-        val days = remarks?.let { ProfileDaysCountdown.resolve(it, primary.guid, firstGuid) }
+        val days = ProfileDaysCountdown.resolveForSubscription(primary.guid)
         val expired = days != null && days < 0
         val updated = if (primary.subscription.lastUpdated > 0) {
             Utils.formatTimestamp(primary.subscription.lastUpdated, "dd.MM.yyyy HH:mm")
