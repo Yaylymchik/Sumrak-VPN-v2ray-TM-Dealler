@@ -8,7 +8,7 @@ public sealed class GitHubReleaseUpdateService
 {
     private static readonly Logger Log = LogManager.GetCurrentClassLogger();
     private const string ReleasesApi =
-        "https://api.github.com/repos/Yaylymchik/Sumrak-VPN-v2ray-PC/releases/latest";
+        "https://api.github.com/repos/Yaylymchik/Sumrak-VPN-v2ray-TM-Dealler/releases/latest";
 
     private readonly HttpClient _http;
 
@@ -17,7 +17,7 @@ public sealed class GitHubReleaseUpdateService
         _http = http ?? new HttpClient();
         if (!_http.DefaultRequestHeaders.Contains("User-Agent"))
         {
-            _http.DefaultRequestHeaders.Add("User-Agent", "Sumrak-VPN-Desktop/2.2.23");
+            _http.DefaultRequestHeaders.Add("User-Agent", "Sumrak-VPN-Desktop/2.2.28");
         }
     }
 
