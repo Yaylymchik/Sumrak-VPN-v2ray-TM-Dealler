@@ -10,6 +10,17 @@
                 android:type="linear" />
         </shape>
     </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.5"
+                android:centerY="0.28"
+                android:endColor="@android:color/transparent"
+                android:gradientRadius="240dp"
+                android:startColor="@color/sumrax_home_ambient_glow"
+                android:type="radial" />
+        </shape>
+    </item>
     <!-- Soft edge vignette -->
     <item>
         <shape android:shape="rectangle">

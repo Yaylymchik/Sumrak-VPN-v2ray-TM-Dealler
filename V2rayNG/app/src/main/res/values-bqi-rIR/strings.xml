@@ -10,7 +10,7 @@
     <string name="migration_fail">جاگورویی داده ٱنجوم نگرؽڌ</string>
     <string name="pull_down_to_refresh">سی وانۊ کردن، بکشینس بلم!</string>
 
-    <!-- Notifications -->↓
+    <!-- Notifications -->
     <string name="notification_action_stop_v2ray">واڌاشتن</string>
     <string name="toast_permission_denied">گرؽڌن موجوز مومکن نؽڌ</string>
     <string name="toast_permission_denied_notification">گرؽڌن موجوز وارسۊوی مومکن نؽڌ</string>
@@ -346,7 +346,7 @@
     <string name="routing_settings_port" translatable="false">port</string>
     <string name="routing_settings_protocol" translatable="false">protocol</string>
     <string name="routing_settings_protocol_tip" translatable="false">[http,tls,bittorrent]</string>
-    <string name="routing_settings_network" translatable="false">network</string>"[udp|tcp]"
+    <string name="routing_settings_network" translatable="false">network</string>
     <string name="routing_settings_network_tip" translatable="false">[udp|tcp]</string>
     <string name="routing_settings_outbound_tag" translatable="false">outboundTag</string>
 

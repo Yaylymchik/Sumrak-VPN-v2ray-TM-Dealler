@@ -19,4 +19,5 @@
   <color name="sumrax_ui_ping_ok">@color/sumrax_success</color>
   <color name="sumrax_ui_settings_red">@color/sumrax_error</color>
   <color name="sumrax_ui_home_muted">@color/sumrax_home_muted_label</color>
+    <color name="sumrax_home_ambient_glow">#08B88A27</color>
 </resources>

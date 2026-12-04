@@ -951,9 +951,8 @@ class MainActivity : HelperBaseActivity() {
                 connectionErrorMessage = null
             } else when (connectionUiState) {
                 ConnectionUiState.CONNECTED -> {
-                    if (!userWantsVpnConnected) {
-                connectionUiState = ConnectionUiState.DISCONNECTED
-                    }
+                    userWantsVpnConnected = false
+                    connectionUiState = ConnectionUiState.DISCONNECTED
                 }
                 ConnectionUiState.CONNECTING -> {
                     if (connectionErrorMessage.isNullOrBlank() && !userWantsVpnConnected) {
@@ -1877,6 +1876,14 @@ class MainActivity : HelperBaseActivity() {
     private fun applyConnectionUi() {
         syncConnectionUiFromService()
         val isRunning = connectionUiState == ConnectionUiState.CONNECTED
+
+        homePanel.btnPower.contentDescription = getString(
+            when (connectionUiState) {
+                ConnectionUiState.CONNECTED -> R.string.sumrax_disconnect
+                ConnectionUiState.CONNECTING -> android.R.string.cancel
+                ConnectionUiState.DISCONNECTED, ConnectionUiState.ERROR -> R.string.jumpjump_btn_connect
+            },
+        )
 
         homePanel.btnPower.powerState = when (connectionUiState) {
             ConnectionUiState.CONNECTED -> SumrakPowerButtonView.PowerState.CONNECTED
